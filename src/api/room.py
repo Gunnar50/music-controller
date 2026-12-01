@@ -27,15 +27,6 @@ def get_room_or_404(room_code: str) -> Room:
   return room
 
 
-def get_room_parameters(room_code: str) -> api.RoomCodeRequest:
-  """Validate the room code from the URL path."""
-  params, _ = flask_helpers.get_parameters(
-    api.RoomCodeRequest,
-    extra_values={'room_code': room_code},
-  )
-  return params
-
-
 def build_state(room: Room, user_id: str) -> api.RoomStateResponse:
   """Build the room state that every client polls for realtime updates."""
   user = room.get_user(user_id)
@@ -68,7 +59,7 @@ def build_state(room: Room, user_id: str) -> api.RoomStateResponse:
 
 @ROUTES.route('/', methods=('POST',))
 @flask_helpers.json_handler
-def create_room() -> tuple[api.RoomActionResponse, int]:
+def create_room() -> api.RoomActionResponse:
   params, _ = flask_helpers.get_parameters(api.CreateRoomRequest)
   user_id = get_or_create_user_id()
   room = room_manager.create_room(host_id=user_id, username=params.username)
@@ -81,7 +72,7 @@ def create_room() -> tuple[api.RoomActionResponse, int]:
     message='Room created',
     room_code=room.room_code,
     redirect_url=f'/room/{room.room_code}',
-  ), 201
+  )
 
 
 @ROUTES.route('/<string:room_code>', methods=('POST',))
@@ -107,8 +98,7 @@ def join_room(room_code: str) -> api.RoomActionResponse:
 @ROUTES.route('/<string:room_code>/leave', methods=('POST',))
 @flask_helpers.json_handler
 def leave_room(room_code: str) -> api.LeaveRoomResponse:
-  params = get_room_parameters(room_code)
-  room = room_manager.get_room(params.room_code)
+  room = room_manager.get_room(room_code)
   user_id = flask.session.get('user_id')
 
   if room is not None and user_id is not None:
@@ -126,8 +116,7 @@ def leave_room(room_code: str) -> api.LeaveRoomResponse:
 @ROUTES.route('/<string:room_code>/users')
 @flask_helpers.json_handler
 def get_users(room_code: str) -> api.RoomUsersResponse:
-  params = get_room_parameters(room_code)
-  room = get_room_or_404(params.room_code)
+  room = get_room_or_404(room_code)
   return api.RoomUsersResponse(
     users=[
       api.RoomUserResponse(
@@ -143,8 +132,7 @@ def get_users(room_code: str) -> api.RoomUsersResponse:
 @ROUTES.route('/<string:room_code>/state')
 @flask_helpers.json_handler
 def get_state(room_code: str) -> api.RoomStateResponse:
-  params = get_room_parameters(room_code)
-  room = get_room_or_404(params.room_code)
+  room = get_room_or_404(room_code)
   user_id = get_or_create_user_id()
   return build_state(room, user_id)
 
@@ -152,7 +140,6 @@ def get_state(room_code: str) -> api.RoomStateResponse:
 @ROUTES.route('/<string:room_code>')
 @flask_helpers.json_handler
 def get_room(room_code: str) -> api.RoomStateResponse:
-  params = get_room_parameters(room_code)
-  room = get_room_or_404(params.room_code)
+  room = get_room_or_404(room_code)
   user_id = get_or_create_user_id()
   return build_state(room, user_id)
