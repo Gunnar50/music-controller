@@ -1,0 +1,53 @@
+from http import HTTPStatus
+
+from werkzeug import exceptions
+
+
+class MusicControllerHttpException(exceptions.HTTPException):
+  """Base exception class for MusicController"""
+
+
+class InvalidParameterException(MusicControllerHttpException):
+  """Raised when some of the required endpoint params are missing.
+
+  This could be URL params or params expected in the request body.
+  """
+
+  code = HTTPStatus.BAD_REQUEST
+  description = 'Invalid params given.'
+
+
+class InvalidOAuthStateException(InvalidParameterException):
+  """Raised when the Spotify OAuth state is unknown, reused or expired."""
+
+  description = (
+    'Spotify authorization expired or was already used. '
+    'Start the connection again from the room page.'
+  )
+
+
+class InvalidRoomException(MusicControllerHttpException):
+  code = HTTPStatus.NOT_FOUND
+  description = 'Invalid room code'
+
+
+class ForbiddenException(MusicControllerHttpException):
+  """Raised when a guest tries to do something only the host can do."""
+
+  code = HTTPStatus.FORBIDDEN
+  description = 'Only the room host can do this.'
+
+
+class SpotifyNotConnectedException(MusicControllerHttpException):
+  code = HTTPStatus.CONFLICT
+  description = 'The room host has not connected a Spotify account.'
+
+
+class SpotifyNotConfiguredException(MusicControllerHttpException):
+  code = HTTPStatus.SERVICE_UNAVAILABLE
+  description = 'Spotify credentials are not configured on the server.'
+
+
+class SpotifyApiException(MusicControllerHttpException):
+  code = HTTPStatus.BAD_GATEWAY
+  description = 'Spotify request failed.'

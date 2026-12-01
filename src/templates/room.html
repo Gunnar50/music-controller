@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block title %}Room {{ room_code }}{% endblock %}
+{% block content %}
+  <div
+    class="room"
+    data-room-code="{{ room_code }}"
+    data-is-host="{{ 'true' if is_host else 'false' }}"
+  >
+    <header class="room-header">
+      <div>
+        <p class="label">Room code</p>
+        <p class="room-code">{{ room_code }}</p>
+      </div>
+      <div class="room-actions">
+        <span class="badge">
+          {{ username }}{% if is_host %} (host){% endif %}
+        </span>
+        <button type="button" class="secondary" id="leave-button">
+          Leave
+        </button>
+      </div>
+    </header>
+
+    <section class="card">
+      <p class="label">Now playing</p>
+      <div class="track">
+        <img id="album-art" class="album-art" alt="" hidden>
+        <div class="track-info">
+          <p id="track-name" class="track-name">Nothing playing</p>
+          <p id="track-artists" class="track-artists"></p>
+          <div class="progress">
+            <div id="progress-bar" class="progress-bar"></div>
+          </div>
+          <p id="track-time" class="track-time">0:00 / 0:00</p>
+        </div>
+      </div>
+      <div class="controls" id="controls" {% if not is_host %}hidden{% endif %}>
+        <button type="button" id="play-button">Play</button>
+        <button type="button" id="pause-button" class="secondary">Pause</button>
+      </div>
+      <p class="error" id="error" hidden></p>
+    </section>
+
+    {% if is_host %}
+      <section class="card">
+        <h2>Spotify</h2>
+        <p id="spotify-status" class="subtitle">Not connected.</p>
+        <a
+          class="button"
+          id="spotify-connect"
+          href="/api/spotify/auth?room_code={{ room_code }}"
+        >
+          Connect Spotify
+        </a>
+      </section>
+
+      <section class="card">
+        <h2>In this room</h2>
+        <ul id="user-list" class="user-list"></ul>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='room.js') }}"></script>
+{% endblock %}

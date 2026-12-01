@@ -1,5 +1,71 @@
 import pydantic
 
 
+class CreateRoomRequest(pydantic.BaseModel):
+  username: str = pydantic.Field(min_length=1, max_length=32)
+
+
 class JoinRoomRequest(pydantic.BaseModel):
-  code: str
+  room_code: str = pydantic.Field(min_length=1, max_length=16)
+  username: str = pydantic.Field(min_length=1, max_length=32)
+
+
+class RoomCodeRequest(pydantic.BaseModel):
+  room_code: str = pydantic.Field(min_length=1, max_length=16)
+
+
+class SpotifyCallbackRequest(pydantic.BaseModel):
+  state: str = pydantic.Field(min_length=1)
+  code: str = ''
+  error: str = ''
+
+
+class RoomUserResponse(pydantic.BaseModel):
+  user_id: str
+  username: str
+  is_host: bool
+
+
+class TrackResponse(pydantic.BaseModel):
+  track_id: str
+  name: str
+  artists: str
+  album: str
+  album_image_url: str | None = None
+  duration_ms: int = 0
+  progress_ms: int = 0
+  is_playing: bool = False
+
+
+class RoomStateResponse(pydantic.BaseModel):
+  room_code: str
+  username: str
+  is_host: bool
+  spotify_connected: bool
+  users: list[RoomUserResponse]
+  track: TrackResponse | None = None
+  error: str | None = None
+
+
+class RoomActionResponse(pydantic.BaseModel):
+  message: str
+  room_code: str
+  redirect_url: str
+
+
+class LeaveRoomResponse(pydantic.BaseModel):
+  message: str
+  redirect_url: str
+
+
+class RoomUsersResponse(pydantic.BaseModel):
+  users: list[RoomUserResponse]
+
+
+class CurrentSongResponse(pydantic.BaseModel):
+  track: TrackResponse | None = None
+
+
+class PlaybackResponse(pydantic.BaseModel):
+  message: str
+  is_playing: bool

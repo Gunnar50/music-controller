@@ -3,12 +3,13 @@
   "version": "1.0.0",
   "description": "Music Controller",
   "scripts": {
-    "src:check:lint": "cd src && ../scripts/check.sh",
-    "src:check:types": "cd src && ../scripts/check_types.sh .",
-    "src:fix": "cd src && ../scripts/fix.sh",
-    "src:serve": "cd src && ../scripts/run_serve.sh",
-    "src:test": "cd src && ../scripts/run_tests.sh",
-    "src:uv:install": "cd src && ../scripts/uv_install.sh",
-    "src:uv:update": "cd src && ../scripts/uv_update.sh"
+    "check:lint": "cd src && ../scripts/check.sh",
+    "check:types": "cd src && ../scripts/check_types.sh .",
+    "fix": "cd src && ../scripts/fix.sh",
+    "serve": "cd src && ../scripts/run_serve.sh",
+    "serve:local": "cd src && ../scripts/run_local.sh",
+    "test": "cd src && ../scripts/run_tests.sh",
+    "uv:install": "cd src && ../scripts/uv_install.sh",
+    "uv:update": "cd src && ../scripts/uv_update.sh"
   }
 }

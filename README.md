@@ -1,37 +1,82 @@
 # music-controller
 
+Local-first bridge between a room host's Spotify Premium account and the people
+in the room. The host creates a room and gets a 5 letter code. Guests join with
+that code and a username, no Spotify account needed. Everyone sees the song that
+is playing; only the host can play and pause.
+
+Rooms live in memory only (no database yet), so restarting the server clears
+them.
+
 ## Prerequisites
 
-- [GCloud](https://cloud.google.com/sdk/docs/install)
 - [uv](https://github.com/astral-sh/uv)
+- A Spotify app from the [developer dashboard](https://developer.spotify.com/dashboard)
+  with `http://127.0.0.1:5000/api/spotify/callback` added as a redirect URI
+- Spotify Premium on the host account (playback control requires it)
 
-## Install, Build and Deployment
+## Local Development
 
-### Local Development
+Install dependencies:
 
-Ensure all the pre-requisites are installed, then:
-- Login to gcloud - `gcloud auth login` & `gcloud auth application-default login`
-- Install the project Python versions - `uv python install`
+```bash
+npm run src:uv:install
+```
+
+Export the Spotify credentials and start the server:
+
+```bash
+export SPOTIFY_CLIENT_ID="<your client id>"
+export SPOTIFY_CLIENT_SECRET="<your client secret>"
+npm run src:serve:local
+```
+
+The app runs at http://127.0.0.1:5000.
+
+Open the app on the same host as `SPOTIFY_REDIRECT_URI`. If the page is served
+from `localhost` but the redirect URI is `127.0.0.1`, the browser sends no
+session cookie back and the OAuth callback fails. Set both to the same host.
+
+Optional environment variables:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SPOTIFY_REDIRECT_URI` | `http://127.0.0.1:5000/api/spotify/callback` | Must match the Spotify dashboard |
+| `SECRET_KEY` | dev value | Flask session signing key |
+| `HOST` / `PORT` | `127.0.0.1` / `5000` | Local server binding |
+
+## Checks
+
+```bash
+npm run src:check:lint
+npm run src:check:types
+npm run src:test
+```
 
 ## Views & APIs
+
 Pages
-Index - /
-Create room - /create
-Get Room - /<room_code>
+
+- Index (create or join) - `/`
+- Create room - `/create`
+- Join room - `/join?code=<room_code>`
+- Room - `/room/<room_code>`
 
 Room APIs
-Create a room - POST /api/room
-Join a room - POST /api/room/<room_code>
-Leave a room (owner deletes the room) - POST /api/room/<room_code>/leave
-Update room - PUT /api/room/<room_code>
-Get users in room - GET /api/room/<room_code>/users
+
+- Create a room - `POST /api/room` with `{"username": "..."}`
+- Join a room - `POST /api/room/<room_code>` with `{"username": "..."}`
+- Leave a room (host leaves, room is deleted) - `POST /api/room/<room_code>/leave`
+- Room state (polled every 2s by the room page) - `GET /api/room/<room_code>/state`
+- Get room - `GET /api/room/<room_code>`
+- List users - `GET /api/room/<room_code>/users`
 
 Spotify APIs
-Auth - POST /api/spotify/auth
-Get current playing song - GET /api/spotify
-Search song - POST /api/spotify/search
-Add to queue - POST /api/spotify/queue
-Vote to skip - POST /api/spotify/vote
-Play song - POST /api/spotify/play
-Pause song - POST /api/spotify/pause
-Skip song - POST /api/spotify/skip
+
+- Auth (host only, redirects to Spotify) - `GET /api/spotify/auth?room_code=<room_code>`
+- OAuth callback - `GET /api/spotify/callback`
+- Get current playing song - `GET /api/spotify/?room_code=<room_code>`
+- Play song (host only) - `POST /api/spotify/play?room_code=<room_code>`
+- Pause song (host only) - `POST /api/spotify/pause?room_code=<room_code>`
+
+Not implemented yet: search, queue, vote to skip, skip.

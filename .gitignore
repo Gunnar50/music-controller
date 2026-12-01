@@ -24,6 +24,7 @@ yarn-error.log
 # System files
 .DS_Store
 Thumbs.db
+.abacusai/*
 
 # General backend files
 __pycache__

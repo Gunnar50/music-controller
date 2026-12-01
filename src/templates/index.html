@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Music Controller{% endblock %}
+{% block content %}
+  <h1>Music Controller</h1>
+  <p class="subtitle">
+    Host a room with Spotify Premium, or join one with a code.
+  </p>
+
+  <section class="card">
+    <h2>Create a room</h2>
+    <form id="create-form">
+      <label for="create-username">Your name</label>
+      <input
+        id="create-username"
+        name="username"
+        maxlength="32"
+        autocomplete="nickname"
+        required
+      >
+      <button type="submit">Create room</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Join a room</h2>
+    <form id="join-form">
+      <label for="join-code">Room code</label>
+      <input
+        id="join-code"
+        name="code"
+        maxlength="5"
+        value="{{ room_code }}"
+        autocapitalize="characters"
+        autocomplete="off"
+        required
+      >
+      <label for="join-username">Your name</label>
+      <input
+        id="join-username"
+        name="username"
+        maxlength="32"
+        autocomplete="nickname"
+        required
+      >
+      <button type="submit">Join room</button>
+    </form>
+  </section>
+
+  <p class="error" id="error" hidden></p>
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='index.js') }}"></script>
+{% endblock %}
