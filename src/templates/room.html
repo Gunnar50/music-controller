@@ -83,9 +83,11 @@
         </div>
       </form>
       <ul id="search-results" class="track-list"></ul>
-      <p class="label queue-label">Up next</p>
-      <ul id="queue-list" class="track-list"></ul>
-      <p class="subtitle" id="queue-empty">Nothing queued yet.</p>
+      <details class="queue-section" open>
+        <summary class="label queue-label">Up next</summary>
+        <ul id="queue-list" class="track-list"></ul>
+        <p class="subtitle" id="queue-empty">Nothing queued yet.</p>
+      </details>
     </section>
 
     {% if is_host %}

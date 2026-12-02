@@ -268,8 +268,39 @@ button:disabled {
   padding: 6px 14px;
 }
 
-.queue-label {
+.queue-section {
   margin-top: 20px;
+}
+
+.queue-section > summary {
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.queue-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.queue-section > summary::after {
+  border-bottom: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  content: '';
+  display: inline-block;
+  height: 6px;
+  margin-left: 8px;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+  vertical-align: middle;
+  width: 6px;
+}
+
+.queue-section[open] > summary::after {
+  transform: rotate(-135deg);
+}
+
+.queue-label {
+  margin-top: 0;
 }
 
 .form-actions {

@@ -19,6 +19,7 @@ const searchResults = document.getElementById('search-results');
 const clearSearchButton = document.getElementById('clear-search-button');
 const queueList = document.getElementById('queue-list');
 const queueEmpty = document.getElementById('queue-empty');
+const queueSection = document.querySelector('.queue-section');
 
 let currentTrack = null;
 let syncedAt = Date.now();
@@ -324,7 +325,7 @@ async function addToQueue(track, button) {
 }
 
 async function refreshQueue() {
-  if (!queueList) {
+  if (!queueList || !queueSection || !queueSection.open) {
     return;
   }
   try {
@@ -362,6 +363,14 @@ leaveButton.addEventListener('click', async () => {
   await fetch(`/api/room/${roomCode}/leave`, { method: 'POST' });
   window.location.href = '/';
 });
+
+if (queueSection) {
+  queueSection.addEventListener('toggle', () => {
+    if (queueSection.open) {
+      refreshQueue();
+    }
+  });
+}
 
 setInterval(refresh, 2000);
 setInterval(refreshQueue, 5000);
