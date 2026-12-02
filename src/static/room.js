@@ -8,8 +8,7 @@ const albumArt = document.getElementById('album-art');
 const progressBar = document.getElementById('progress-bar');
 const trackTime = document.getElementById('track-time');
 const errorBox = document.getElementById('error');
-const playButton = document.getElementById('play-button');
-const pauseButton = document.getElementById('pause-button');
+const playbackButton = document.getElementById('playback-button');
 const leaveButton = document.getElementById('leave-button');
 const spotifyStatus = document.getElementById('spotify-status');
 const spotifyConnect = document.getElementById('spotify-connect');
@@ -31,6 +30,11 @@ function showError(message) {
 }
 
 function renderTrack() {
+  if (playbackButton) {
+    const isPlaying = Boolean(currentTrack && currentTrack.is_playing);
+    playbackButton.textContent = isPlaying ? 'Pause' : 'Play';
+  }
+
   if (!currentTrack) {
     trackName.textContent = 'Nothing playing';
     trackArtists.textContent = '';
@@ -115,8 +119,7 @@ async function refresh() {
 }
 
 async function control(action) {
-  playButton.disabled = true;
-  pauseButton.disabled = true;
+  playbackButton.disabled = true;
   try {
     const response = await fetch(
       `/api/spotify/${roomCode}/${action}`,
@@ -134,16 +137,14 @@ async function control(action) {
   } catch (error) {
     showError('Cannot reach the server.');
   } finally {
-    playButton.disabled = false;
-    pauseButton.disabled = false;
+    playbackButton.disabled = false;
   }
 }
 
-if (playButton) {
-  playButton.addEventListener('click', () => control('play'));
-}
-if (pauseButton) {
-  pauseButton.addEventListener('click', () => control('pause'));
+if (playbackButton) {
+  playbackButton.addEventListener('click', () =>
+    control(currentTrack && currentTrack.is_playing ? 'pause' : 'play'),
+  );
 }
 
 leaveButton.addEventListener('click', async () => {
