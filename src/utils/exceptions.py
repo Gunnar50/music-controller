@@ -38,6 +38,13 @@ class ForbiddenException(MusicControllerHttpException):
   description = 'Only the room host can do this.'
 
 
+class NotInRoomException(MusicControllerHttpException):
+  """Raised when the caller is not a member of the room."""
+
+  code = HTTPStatus.FORBIDDEN
+  description = 'Join the room before doing this.'
+
+
 class SpotifyNotConnectedException(MusicControllerHttpException):
   code = HTTPStatus.CONFLICT
   description = 'The room host has not connected a Spotify account.'

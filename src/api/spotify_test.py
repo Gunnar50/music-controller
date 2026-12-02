@@ -7,6 +7,7 @@ from utils import spotify
 from utils.room_manager import pending_auth
 from utils.room_manager import room_manager
 from utils.room_manager import SpotifyTokens
+from utils.room_manager import Track
 
 
 @pytest.fixture
@@ -35,6 +36,31 @@ def host(app):
 def get_state(client, room_code):
   location = client.get(f'/api/spotify/auth/{room_code}').headers['Location']
   return location.split('state=')[1].split('&')[0]
+
+
+def connect_spotify(room_code):
+  room = room_manager.get_room(room_code)
+  assert room is not None
+  room.set_spotify_tokens(
+    SpotifyTokens(
+      access_token='access',
+      refresh_token='refresh',
+      expires_at=datetime.datetime.now(datetime.UTC)
+      + datetime.timedelta(hours=1),
+    )
+  )
+  return room
+
+
+def make_track(track_id='track-1', name='Song'):
+  return Track(
+    track_id=track_id,
+    name=name,
+    artists='Artist',
+    album='Album',
+    album_image_url='http://art',
+    duration_ms=200000,
+  )
 
 
 def test_callback_works_without_session_cookie(app, host, monkeypatch):
@@ -280,3 +306,92 @@ def test_skip_returns_playback(app, host, monkeypatch):
   assert response.status_code == 200
   assert response.get_json() == {'message': 'Skipped', 'is_playing': True}
   assert skipped == ['access']
+
+
+def test_search_requires_member(app, host):
+  _, room_code = host
+  outsider = app.test_client()
+
+  response = outsider.get(f'/api/spotify/{room_code}/search?query=song')
+
+  assert response.status_code == 403
+  assert (
+    response.get_json()['description'] == 'Join the room before doing this.'
+  )
+
+
+def test_search_requires_spotify(app, host):
+  _, room_code = host
+
+  response = host[0].get(f'/api/spotify/{room_code}/search?query=song')
+
+  assert response.status_code == 409
+
+
+def test_search_returns_tracks(app, host, monkeypatch):
+  _, room_code = host
+  connect_spotify(room_code)
+  guest = app.test_client()
+  guest.post(f'/api/room/{room_code}', json={'username': 'ana'})
+  monkeypatch.setattr(
+    spotify,
+    'search_tracks',
+    lambda _token, query, limit=10: [make_track(name=query)],
+  )
+
+  response = guest.get(f'/api/spotify/{room_code}/search?query=Song')
+
+  assert response.status_code == 200
+  assert response.get_json()['tracks'][0]['name'] == 'Song'
+
+
+def test_add_to_queue_requires_member(app, host):
+  _, room_code = host
+  connect_spotify(room_code)
+  outsider = app.test_client()
+
+  response = outsider.post(
+    f'/api/spotify/{room_code}/queue', json={'track_id': 'track-1'}
+  )
+
+  assert response.status_code == 403
+
+
+def test_add_to_queue_and_list(app, host, monkeypatch):
+  _, room_code = host
+  connect_spotify(room_code)
+  guest = app.test_client()
+  guest.post(f'/api/room/{room_code}', json={'username': 'ana'})
+  added = []
+  monkeypatch.setattr(
+    spotify,
+    'add_to_queue',
+    lambda _token, track_id: added.append(track_id),
+  )
+  monkeypatch.setattr(
+    spotify, 'get_track', lambda _token, track_id: make_track(track_id)
+  )
+  monkeypatch.setattr(
+    spotify, 'get_queue', lambda _token: [make_track('track-2', 'Next')]
+  )
+
+  queued = guest.post(
+    f'/api/spotify/{room_code}/queue', json={'track_id': 'track-1'}
+  )
+  listed = guest.get(f'/api/spotify/{room_code}/queue')
+
+  assert queued.status_code == 200
+  assert queued.get_json()['message'] == 'Added to queue'
+  assert queued.get_json()['track']['track_id'] == 'track-1'
+  assert added == ['track-1']
+  assert listed.status_code == 200
+  assert [track['name'] for track in listed.get_json()['queue']] == ['Next']
+
+
+def test_add_to_queue_requires_track_id(app, host):
+  _, room_code = host
+  connect_spotify(room_code)
+
+  response = host[0].post(f'/api/spotify/{room_code}/queue', json={})
+
+  assert response.status_code == 400

@@ -16,6 +16,16 @@ class SpotifyCallbackRequest(pydantic.BaseModel):
   error: str = ''
 
 
+class SearchTracksRequest(pydantic.BaseModel):
+  room_code: str = pydantic.Field(min_length=1, max_length=16)
+  query: str = pydantic.Field(min_length=1, max_length=100)
+
+
+class QueueTrackRequest(pydantic.BaseModel):
+  room_code: str = pydantic.Field(min_length=1, max_length=16)
+  track_id: str = pydantic.Field(min_length=1, max_length=64)
+
+
 class RoomUserResponse(pydantic.BaseModel):
   user_id: str
   username: str
@@ -65,3 +75,16 @@ class CurrentSongResponse(pydantic.BaseModel):
 class PlaybackResponse(pydantic.BaseModel):
   message: str
   is_playing: bool
+
+
+class SearchTracksResponse(pydantic.BaseModel):
+  tracks: list[TrackResponse]
+
+
+class QueueResponse(pydantic.BaseModel):
+  queue: list[TrackResponse]
+
+
+class AddToQueueResponse(pydantic.BaseModel):
+  message: str
+  track: TrackResponse

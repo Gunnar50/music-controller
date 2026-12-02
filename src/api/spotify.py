@@ -31,6 +31,14 @@ def require_host(room: Room) -> str:
   return user_id
 
 
+def require_member(room: Room) -> str:
+  """Return the caller user id, or raise when they have not joined."""
+  user_id = flask.session.get('user_id')
+  if user_id is None or room.get_user(user_id) is None:
+    raise exceptions.NotInRoomException
+  return user_id
+
+
 def require_spotify(room: Room) -> str:
   if not spotify.is_configured():
     raise exceptions.SpotifyNotConfiguredException
@@ -165,4 +173,67 @@ def skip_song(room_code: str) -> api.PlaybackResponse:
 
   return api.PlaybackResponse(
     message='Skipped', is_playing=bool(track and track.is_playing)
+  )
+
+
+@ROUTES.route('/<string:room_code>/search')
+@flask_helpers.json_handler
+def search_tracks(room_code: str) -> api.SearchTracksResponse:
+  params, _ = flask_helpers.get_parameters(
+    api.SearchTracksRequest, extra_values={'room_code': room_code}
+  )
+  room = get_room_or_404(params.room_code)
+  require_member(room)
+  access_token = require_spotify(room)
+
+  try:
+    tracks = spotify.search_tracks(access_token, params.query)
+  except spotify.SpotifyError as error:
+    raise exceptions.SpotifyApiException(description=str(error)) from error
+
+  return api.SearchTracksResponse(
+    tracks=[api.TrackResponse(**track.model_dump()) for track in tracks]
+  )
+
+
+@ROUTES.route('/<string:room_code>/queue')
+@flask_helpers.json_handler
+def get_queue(room_code: str) -> api.QueueResponse:
+  room = get_room_or_404(room_code)
+  require_member(room)
+  access_token = require_spotify(room)
+
+  try:
+    tracks = spotify.get_queue(access_token)
+  except spotify.SpotifyError as error:
+    raise exceptions.SpotifyApiException(description=str(error)) from error
+
+  return api.QueueResponse(
+    queue=[api.TrackResponse(**track.model_dump()) for track in tracks]
+  )
+
+
+@ROUTES.route('/<string:room_code>/queue', methods=('POST',))
+@flask_helpers.json_handler
+def add_to_queue(room_code: str) -> api.AddToQueueResponse:
+  params, _ = flask_helpers.get_parameters(
+    api.QueueTrackRequest, extra_values={'room_code': room_code}
+  )
+  room = get_room_or_404(params.room_code)
+  require_member(room)
+  access_token = require_spotify(room)
+
+  try:
+    spotify.add_to_queue(access_token, params.track_id)
+    track = spotify.get_track(access_token, params.track_id)
+  except spotify.SpotifyError as error:
+    raise exceptions.SpotifyApiException(description=str(error)) from error
+
+  if track is None:
+    raise exceptions.SpotifyApiException(
+      description='Could not find that track on Spotify.'
+    )
+
+  return api.AddToQueueResponse(
+    message='Added to queue', track=api.TrackResponse(**track.model_dump())
   )

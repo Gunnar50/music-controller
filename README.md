@@ -79,5 +79,8 @@ Spotify APIs
 - Play song (host only) - `POST /api/spotify/<room_code>/play`
 - Pause song (host only) - `POST /api/spotify/<room_code>/pause`
 - Skip song (host only) - `POST /api/spotify/<room_code>/skip`
+- Search songs (anyone in the room) - `GET /api/spotify/<room_code>/search?query=<text>`
+- List the queue (anyone in the room) - `GET /api/spotify/<room_code>/queue`
+- Add to the queue (anyone in the room) - `POST /api/spotify/<room_code>/queue` with `{"track_id": "..."}`
 
-Not implemented yet: search, queue, vote to skip.
+Not implemented yet: vote to skip, removing songs from the queue.

@@ -64,6 +64,25 @@
       <p class="error" id="error" hidden></p>
     </section>
 
+    <section class="card">
+      <h2>Queue</h2>
+      <form id="search-form">
+        <label for="search-input">Search a song</label>
+        <input
+          id="search-input"
+          name="query"
+          maxlength="100"
+          autocomplete="off"
+          required
+        >
+        <button type="submit">Search</button>
+      </form>
+      <ul id="search-results" class="track-list"></ul>
+      <p class="label queue-label">Up next</p>
+      <ul id="queue-list" class="track-list"></ul>
+      <p class="subtitle" id="queue-empty">Nothing queued yet.</p>
+    </section>
+
     {% if is_host %}
       <section class="card">
         <h2>Spotify</h2>

@@ -15,6 +15,11 @@ const leaveButton = document.getElementById('leave-button');
 const spotifyStatus = document.getElementById('spotify-status');
 const spotifyConnect = document.getElementById('spotify-connect');
 const userList = document.getElementById('user-list');
+const searchForm = document.getElementById('search-form');
+const searchInput = document.getElementById('search-input');
+const searchResults = document.getElementById('search-results');
+const queueList = document.getElementById('queue-list');
+const queueEmpty = document.getElementById('queue-empty');
 
 let currentTrack = null;
 let syncedAt = Date.now();
@@ -200,11 +205,129 @@ if (copyCodeButton) {
   });
 }
 
+function renderTrackList(list, tracks, actionLabel, onAction) {
+  list.replaceChildren();
+  for (const track of tracks) {
+    const item = document.createElement('li');
+
+    if (track.album_image_url) {
+      const art = document.createElement('img');
+      art.src = track.album_image_url;
+      art.alt = '';
+      item.appendChild(art);
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'track-meta';
+
+    const title = document.createElement('p');
+    title.className = 'track-title';
+    title.textContent = track.name;
+
+    const subtitle = document.createElement('p');
+    subtitle.className = 'track-subtitle';
+    subtitle.textContent = track.artists;
+
+    meta.append(title, subtitle);
+    item.appendChild(meta);
+
+    if (actionLabel) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = actionLabel;
+      button.addEventListener('click', () => onAction(track, button));
+      item.appendChild(button);
+    }
+
+    list.appendChild(item);
+  }
+}
+
+async function search(query) {
+  searchResults.replaceChildren();
+  try {
+    const response = await fetch(
+      `/api/spotify/${roomCode}/search?query=${encodeURIComponent(query)}`,
+    );
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showError(
+        payload.description || payload.message || 'Search failed.',
+      );
+      return;
+    }
+    showError('');
+    if (payload.tracks.length === 0) {
+      const empty = document.createElement('li');
+      empty.textContent = 'No songs found.';
+      searchResults.appendChild(empty);
+      return;
+    }
+    renderTrackList(searchResults, payload.tracks, 'Add', addToQueue);
+  } catch (error) {
+    showError('Cannot reach the server.');
+  }
+}
+
+async function addToQueue(track, button) {
+  button.disabled = true;
+  try {
+    const response = await fetch(`/api/spotify/${roomCode}/queue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ track_id: track.track_id }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showError(
+        payload.description || payload.message || 'Could not queue the song.',
+      );
+      return;
+    }
+    showError('');
+    button.textContent = 'Added';
+    await refreshQueue();
+  } catch (error) {
+    showError('Cannot reach the server.');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function refreshQueue() {
+  if (!queueList) {
+    return;
+  }
+  try {
+    const response = await fetch(`/api/spotify/${roomCode}/queue`);
+    if (!response.ok) {
+      return;
+    }
+    const payload = await response.json();
+    renderTrackList(queueList, payload.queue, null, null);
+    queueEmpty.hidden = payload.queue.length > 0;
+  } catch (error) {
+    // Keep the last rendered queue when the server is unreachable
+  }
+}
+
+if (searchForm) {
+  searchForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const query = searchInput.value.trim();
+    if (query) {
+      await search(query);
+    }
+  });
+}
+
 leaveButton.addEventListener('click', async () => {
   await fetch(`/api/room/${roomCode}/leave`, { method: 'POST' });
   window.location.href = '/';
 });
 
 setInterval(refresh, 2000);
+setInterval(refreshQueue, 5000);
 setInterval(renderTrack, 1000);
 refresh();
+refreshQueue();

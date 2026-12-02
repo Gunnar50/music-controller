@@ -108,14 +108,59 @@ def skip(access_token: str) -> None:
   _api_request('POST', '/me/player/next', access_token)
 
 
+def search_tracks(
+  access_token: str, query: str, limit: int = 10
+) -> list[Track]:
+  """Search Spotify's catalogue for tracks matching the query."""
+  response = _api_request(
+    'GET',
+    '/search',
+    access_token,
+    params={'q': query, 'type': 'track', 'limit': str(limit)},
+  )
+  items = (response.json().get('tracks') or {}).get('items') or []
+  return [track for item in items if (track := parse_item(item)) is not None]
+
+
+def get_track(access_token: str, track_id: str) -> Track | None:
+  """Return a single track by its Spotify id."""
+  response = _api_request('GET', f'/tracks/{track_id}', access_token)
+  if not response.content:
+    return None
+  return parse_item(response.json())
+
+
+def add_to_queue(access_token: str, track_id: str) -> None:
+  """Append a track to the host's playback queue."""
+  _api_request(
+    'POST',
+    '/me/player/queue',
+    access_token,
+    params={'uri': f'spotify:track:{track_id}'},
+  )
+
+
+def get_queue(access_token: str) -> list[Track]:
+  """Return the tracks queued after the current one."""
+  response = _api_request('GET', '/me/player/queue', access_token)
+  if response.status_code == 204 or not response.content:
+    return []
+  items = response.json().get('queue') or []
+  return [track for item in items if (track := parse_item(item)) is not None]
+
+
 def _api_request(
-  method: str, path: str, access_token: str
+  method: str,
+  path: str,
+  access_token: str,
+  params: dict[str, str] | None = None,
 ) -> requests.Response:
   try:
     response = requests.request(
       method,
       f'{API_BASE_URL}{path}',
       headers={'Authorization': f'Bearer {access_token}'},
+      params=params,
       timeout=TIMEOUT_SECONDS,
     )
   except requests.RequestException as error:
@@ -150,6 +195,23 @@ def parse_track(payload: dict | None) -> Track | None:
   if not item:
     return None
 
+  track = parse_item(item)
+  if track is None:
+    return None
+
+  return track.model_copy(
+    update={
+      'progress_ms': int(payload.get('progress_ms') or 0),
+      'is_playing': bool(payload.get('is_playing')),
+    }
+  )
+
+
+def parse_item(item: dict | None) -> Track | None:
+  """Convert a Spotify track object into a Track."""
+  if not item:
+    return None
+
   images = item.get('album', {}).get('images') or []
   artists = ', '.join(
     artist.get('name', '') for artist in item.get('artists', [])
@@ -162,8 +224,6 @@ def parse_track(payload: dict | None) -> Track | None:
     album=item.get('album', {}).get('name') or '',
     album_image_url=images[0].get('url') if images else None,
     duration_ms=int(item.get('duration_ms') or 0),
-    progress_ms=int(payload.get('progress_ms') or 0),
-    is_playing=bool(payload.get('is_playing')),
   )
 
 
