@@ -238,8 +238,12 @@ button:disabled {
 }
 
 .user-list li {
+  align-items: center;
   border-bottom: 1px solid var(--border);
+  display: flex;
   font-size: 15px;
+  gap: 12px;
+  justify-content: space-between;
   padding: 10px 0;
 }
 
@@ -247,10 +251,21 @@ button:disabled {
   border-bottom: 0;
 }
 
+.user-list .user-name {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
 .user-list .host-tag {
   color: var(--accent);
   font-size: 12px;
-  margin-left: 8px;
+}
+
+.user-list .remove-user {
+  font-size: 13px;
+  padding: 6px 14px;
 }
 
 .queue-label {

@@ -157,6 +157,55 @@ def test_state_returns_model(app, host):
   assert payload['error'] is None
 
 
+def test_remove_user_requires_host(app, host):
+  _, room_code = host
+  guest = app.test_client()
+  guest.post(f'/api/room/{room_code}', json={'username': 'ana'})
+  room = room_manager.get_room(room_code)
+  assert room is not None
+  guest_id = room.list_users()[1].user_id
+
+  response = guest.post(f'/api/room/{room_code}/users/{guest_id}/remove')
+
+  assert response.status_code == 403
+  assert [user.username for user in room.list_users()] == ['gustavo', 'ana']
+
+
+def test_host_removes_guest(app, host):
+  client, room_code = host
+  guest = app.test_client()
+  guest.post(f'/api/room/{room_code}', json={'username': 'ana'})
+  room = room_manager.get_room(room_code)
+  assert room is not None
+  guest_id = room.list_users()[1].user_id
+
+  response = client.post(f'/api/room/{room_code}/users/{guest_id}/remove')
+  payload = response.get_json()
+
+  assert response.status_code == 200
+  assert [user['username'] for user in payload['users']] == ['gustavo']
+  assert guest.get(f'/api/room/{room_code}/state').status_code == 403
+
+
+def test_host_cannot_remove_self(app, host):
+  client, room_code = host
+  room = room_manager.get_room(room_code)
+  assert room is not None
+
+  response = client.post(f'/api/room/{room_code}/users/{room.host_id}/remove')
+
+  assert response.status_code == 400
+
+
+def test_remove_unknown_user(app, host):
+  client, room_code = host
+
+  response = client.post(f'/api/room/{room_code}/users/missing/remove')
+
+  assert response.status_code == 404
+  assert response.get_json()['description'] == 'User is not in this room.'
+
+
 def test_leave_room_returns_model(app, host):
   client, room_code = host
   response = client.post(f'/api/room/{room_code}/leave')

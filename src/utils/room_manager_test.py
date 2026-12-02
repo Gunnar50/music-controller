@@ -55,6 +55,21 @@ def test_guest_leaving_keeps_room():
   assert [user.username for user in room.list_users()] == ['gustavo']
 
 
+def test_remove_user_removes_member():
+  manager = RoomManager()
+  room = manager.create_room(host_id='host-1', username='gustavo')
+  manager.join_room(room.room_code, 'guest-1', 'ana')
+
+  assert manager.remove_user(room.room_code, 'guest-1')
+  assert [user.username for user in room.list_users()] == ['gustavo']
+  assert not manager.remove_user(room.room_code, 'guest-1')
+
+
+def test_remove_user_unknown_room_returns_false():
+  manager = RoomManager()
+  assert not manager.remove_user('ZZZZZ', 'guest-1')
+
+
 def test_playback_cache_expires(monkeypatch):
   manager = RoomManager()
   room = manager.create_room(host_id='host-1', username='gustavo')

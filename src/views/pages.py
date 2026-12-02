@@ -9,7 +9,9 @@ ROUTES = flask.Blueprint('room_views', __name__)
 def index():
   # If the user is already in a room, send them back to it
   room_code = flask.session.get('active_room')
-  if room_code and room_manager.get_room(room_code):
+  user_id = flask.session.get('user_id')
+  room = room_manager.get_room(room_code) if room_code else None
+  if room is not None and room.get_user(user_id) is not None:
     return flask.redirect(flask.url_for('room_views.room', room_code=room_code))
   return flask.render_template('index.html', mode='home', room_code='')
 

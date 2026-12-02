@@ -31,6 +31,13 @@ class InvalidRoomException(MusicControllerHttpException):
   description = 'Invalid room code'
 
 
+class UserNotFoundException(MusicControllerHttpException):
+  """Raised when the user to remove is not a member of the room."""
+
+  code = HTTPStatus.NOT_FOUND
+  description = 'User is not in this room.'
+
+
 class ForbiddenException(MusicControllerHttpException):
   """Raised when a guest tries to do something only the host can do."""
 

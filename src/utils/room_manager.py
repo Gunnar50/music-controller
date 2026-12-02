@@ -172,6 +172,13 @@ class RoomManager:
     room.add_user(user_id, username)
     return room
 
+  def remove_user(self, room_code: str, user_id: str) -> bool:
+    """Remove a user from the room. Returns True when they were a member."""
+    room = self.get_room(room_code)
+    if room is None:
+      return False
+    return room.remove_user(user_id)
+
   def leave_room(self, room_code: str, user_id: str) -> bool:
     """Remove the user from the room. Returns True if the room was deleted."""
     room = self.get_room(room_code)

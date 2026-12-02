@@ -28,6 +28,17 @@ def get_room_or_404(room_code: str) -> Room:
   return room
 
 
+def build_users(room: Room) -> list[api.RoomUserResponse]:
+  return [
+    api.RoomUserResponse(
+      user_id=room_user.user_id,
+      username=room_user.username,
+      is_host=room_user.is_host,
+    )
+    for room_user in room.list_users()
+  ]
+
+
 def build_state(room: Room, user_id: str) -> api.RoomStateResponse:
   """Build the room state that every client polls for realtime updates."""
   user = room.get_user(user_id)
@@ -44,14 +55,7 @@ def build_state(room: Room, user_id: str) -> api.RoomStateResponse:
     room_code=room.room_code,
     username=user.username if user else '',
     is_host=room.host_id == user_id,
-    users=[
-      api.RoomUserResponse(
-        user_id=room_user.user_id,
-        username=room_user.username,
-        is_host=room_user.is_host,
-      )
-      for room_user in room.list_users()
-    ],
+    users=build_users(room),
     track=api.TrackResponse(**track.model_dump()) if track else None,
     error=error,
   )
@@ -120,23 +124,34 @@ def leave_room(room_code: str) -> api.LeaveRoomResponse:
 @flask_helpers.json_handler
 def get_users(room_code: str) -> api.RoomUsersResponse:
   room = get_room_or_404(room_code)
-  return api.RoomUsersResponse(
-    users=[
-      api.RoomUserResponse(
-        user_id=user.user_id,
-        username=user.username,
-        is_host=user.is_host,
-      )
-      for user in room.list_users()
-    ]
-  )
+  return api.RoomUsersResponse(users=build_users(room))
+
+
+@ROUTES.route(
+  '/<string:room_code>/users/<string:user_id>/remove', methods=('POST',)
+)
+@flask_helpers.json_handler
+def remove_user(room_code: str, user_id: str) -> api.RoomUsersResponse:
+  room = get_room_or_404(room_code)
+  host_id = flask.session.get('user_id')
+  if host_id is None or room.host_id != host_id:
+    raise exceptions.ForbiddenException
+  if user_id == room.host_id:
+    raise exceptions.InvalidParameterException
+
+  if not room_manager.remove_user(room.room_code, user_id):
+    raise exceptions.UserNotFoundException
+
+  return api.RoomUsersResponse(users=build_users(room))
 
 
 @ROUTES.route('/<string:room_code>/state')
 @flask_helpers.json_handler
 def get_state(room_code: str) -> api.RoomStateResponse:
   room = get_room_or_404(room_code)
-  user_id = get_or_create_user_id()
+  user_id = flask.session.get('user_id')
+  if user_id is None or room.get_user(user_id) is None:
+    raise exceptions.NotInRoomException
   return build_state(room, user_id)
 
 

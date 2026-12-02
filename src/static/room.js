@@ -82,20 +82,61 @@ function renderUsers(users) {
   userList.replaceChildren();
   for (const user of users) {
     const item = document.createElement('li');
-    item.textContent = user.username;
+
+    const name = document.createElement('span');
+    name.className = 'user-name';
+    name.textContent = user.username;
     if (user.is_host) {
       const tag = document.createElement('span');
       tag.className = 'host-tag';
       tag.textContent = 'host';
-      item.appendChild(tag);
+      name.appendChild(tag);
     }
+    item.appendChild(name);
+
+    if (isHost && !user.is_host) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'secondary remove-user';
+      button.textContent = 'Remove';
+      button.addEventListener('click', () => removeUser(user.user_id, button));
+      item.appendChild(button);
+    }
+
     userList.appendChild(item);
+  }
+}
+
+async function removeUser(userId, button) {
+  button.disabled = true;
+  try {
+    const response = await fetch(
+      `/api/room/${roomCode}/users/${userId}/remove`,
+      { method: 'POST' },
+    );
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showError(
+        payload.description || payload.message || 'Could not remove the user.',
+      );
+      return;
+    }
+    showError('');
+    renderUsers(payload.users);
+  } catch (error) {
+    showError('Cannot reach the server.');
+  } finally {
+    button.disabled = false;
   }
 }
 
 async function refresh() {
   try {
     const response = await fetch(`/api/room/${roomCode}/state`);
+    if (response.status === 403 || response.status === 404) {
+      window.location.href = '/';
+      return;
+    }
     if (!response.ok) {
       showError('Room is no longer available.');
       return;
