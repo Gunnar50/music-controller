@@ -83,4 +83,10 @@ Spotify APIs
 - List the queue (anyone in the room) - `GET /api/spotify/<room_code>/queue`
 - Add to the queue (anyone in the room) - `POST /api/spotify/<room_code>/queue` with `{"track_id": "..."}`
 
+Playback and queue calls need an active Spotify device. When the host connects
+Spotify, and again before any play, pause, skip or queue call, the server
+transfers playback to an available device with `play: false`, which activates
+it without starting music. At least one Spotify app must be open on a phone or
+computer, otherwise Spotify has no device to target.
+
 Not implemented yet: vote to skip, removing songs from the queue.

@@ -10,6 +10,31 @@ from utils.room_manager import SpotifyTokens
 from utils.room_manager import Track
 
 
+@pytest.fixture(autouse=True)
+def no_device_transfer(monkeypatch):
+  monkeypatch.setattr(spotify, 'ensure_active_device', lambda _token: None)
+
+
+def test_play_activates_device_first(app, host, monkeypatch):
+  client, room_code = host
+  connect_spotify(room_code)
+  calls = []
+  monkeypatch.setattr(
+    spotify,
+    'ensure_active_device',
+    lambda token: calls.append(('device', token)),
+  )
+  monkeypatch.setattr(
+    spotify, 'play', lambda token: calls.append(('play', token))
+  )
+  monkeypatch.setattr(spotify, 'get_currently_playing', lambda _token: None)
+
+  response = client.post(f'/api/spotify/{room_code}/play')
+
+  assert response.status_code == 200
+  assert calls == [('device', 'access'), ('play', 'access')]
+
+
 @pytest.fixture
 def app():
   application = main.app

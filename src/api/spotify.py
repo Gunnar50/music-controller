@@ -1,4 +1,5 @@
 import datetime
+import logging
 
 import flask
 import werkzeug
@@ -14,6 +15,7 @@ from utils.room_manager import room_manager
 from utils.room_manager import SpotifyTokens
 
 ROUTES = flask.Blueprint('spotify', __name__, url_prefix='/api/spotify')
+LOGGER = logging.getLogger(__name__)
 
 
 def get_room_or_404(room_code: str) -> Room:
@@ -99,6 +101,13 @@ def spotify_callback():
   room.set_spotify_tokens(SpotifyTokens(**spotify.build_tokens(payload)))
   room.set_playback(None)
 
+  # Activate a device right away so playback and queue calls work before the
+  # host touches the Spotify app. A missing device is not fatal here.
+  try:
+    spotify.ensure_active_device(str(payload['access_token']))
+  except spotify.SpotifyError as error:
+    LOGGER.warning('Could not activate a Spotify device: %s', error)
+
   # Restore the session when the cookie did not survive the Spotify round trip
   if not flask.session.get('user_id'):
     flask.session['user_id'] = pending.user_id
@@ -134,6 +143,7 @@ def play_song(room_code: str) -> api.PlaybackResponse:
   access_token = require_spotify(room)
 
   try:
+    spotify.ensure_active_device(access_token)
     spotify.play(access_token)
     spotify.get_room_track(room, force=True)
   except spotify.SpotifyError as error:
@@ -150,6 +160,7 @@ def pause_song(room_code: str) -> api.PlaybackResponse:
   access_token = require_spotify(room)
 
   try:
+    spotify.ensure_active_device(access_token)
     spotify.pause(access_token)
     spotify.get_room_track(room, force=True)
   except spotify.SpotifyError as error:
@@ -166,6 +177,7 @@ def skip_song(room_code: str) -> api.PlaybackResponse:
   access_token = require_spotify(room)
 
   try:
+    spotify.ensure_active_device(access_token)
     spotify.skip(access_token)
     track = spotify.get_room_track(room, force=True)
   except spotify.SpotifyError as error:
@@ -224,6 +236,7 @@ def add_to_queue(room_code: str) -> api.AddToQueueResponse:
   access_token = require_spotify(room)
 
   try:
+    spotify.ensure_active_device(access_token)
     spotify.add_to_queue(access_token, params.track_id)
     track = spotify.get_track(access_token, params.track_id)
   except spotify.SpotifyError as error:

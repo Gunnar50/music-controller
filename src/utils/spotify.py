@@ -96,6 +96,47 @@ def get_currently_playing(access_token: str) -> dict | None:
   return response.json()
 
 
+def get_devices(access_token: str) -> list[dict]:
+  """Return the Spotify Connect devices available to the account."""
+  response = _api_request('GET', '/me/player/devices', access_token)
+  if not response.content:
+    return []
+  return response.json().get('devices') or []
+
+
+def transfer_playback(access_token: str, device_id: str) -> None:
+  """Move playback to a device without starting it."""
+  _api_request(
+    'PUT',
+    '/me/player',
+    access_token,
+    json_body={'device_ids': [device_id], 'play': False},
+  )
+
+
+def ensure_active_device(access_token: str) -> None:
+  """Make an available device active so playback commands have a target.
+
+  Spotify rejects play, skip and queue calls with NO_ACTIVE_DEVICE until a
+  device has been used. Transferring playback with play disabled activates a
+  device without starting anything.
+  """
+  devices = get_devices(access_token)
+  if any(device.get('is_active') for device in devices):
+    return
+
+  for device in devices:
+    device_id = device.get('id')
+    if device_id and not device.get('is_restricted'):
+      transfer_playback(access_token, str(device_id))
+      return
+
+  raise SpotifyError(
+    'No Spotify device is available. Open Spotify on a phone or computer '
+    'and try again.'
+  )
+
+
 def play(access_token: str) -> None:
   _api_request('PUT', '/me/player/play', access_token)
 
@@ -154,6 +195,7 @@ def _api_request(
   path: str,
   access_token: str,
   params: dict[str, str] | None = None,
+  json_body: dict | None = None,
 ) -> requests.Response:
   try:
     response = requests.request(
@@ -161,6 +203,7 @@ def _api_request(
       f'{API_BASE_URL}{path}',
       headers={'Authorization': f'Bearer {access_token}'},
       params=params,
+      json=json_body,
       timeout=TIMEOUT_SECONDS,
     )
   except requests.RequestException as error:
