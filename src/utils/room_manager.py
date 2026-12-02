@@ -42,6 +42,7 @@ class Room(pydantic.BaseModel):
   spotify: SpotifyTokens | None = None
   playback: Track | None = None
   playback_updated_at: datetime.datetime | None = None
+  skip_votes: dict[str, set[str]] = pydantic.Field(default_factory=dict)
 
   def add_user(
     self, user_id: str, username: str, is_host: bool = False
@@ -56,6 +57,8 @@ class Room(pydantic.BaseModel):
     return user
 
   def remove_user(self, user_id: str) -> bool:
+    for voters in self.skip_votes.values():
+      voters.discard(user_id)
     return self.users.pop(user_id, None) is not None
 
   def get_user(self, user_id: str) -> RoomUser | None:
@@ -68,6 +71,11 @@ class Room(pydantic.BaseModel):
     self.spotify = tokens
 
   def set_playback(self, track: Track | None) -> None:
+    previous_id = self.playback.track_id if self.playback else None
+    current_id = track.track_id if track else None
+    if current_id != previous_id:
+      # Votes belong to a single song, so a new song starts from zero
+      self.skip_votes.clear()
     self.playback = track
     self.playback_updated_at = datetime.datetime.now(datetime.UTC)
 
@@ -78,6 +86,24 @@ class Room(pydantic.BaseModel):
     if age.total_seconds() > PLAYBACK_CACHE_SECONDS:
       return None
     return self.playback
+
+  def add_skip_vote(self, track_id: str, user_id: str) -> bool:
+    """Record a vote. Returns False when the user had already voted."""
+    voters = self.skip_votes.setdefault(track_id, set())
+    if user_id in voters:
+      return False
+    voters.add(user_id)
+    return True
+
+  def has_skip_vote(self, track_id: str, user_id: str) -> bool:
+    return user_id in self.skip_votes.get(track_id, set())
+
+  def skip_vote_count(self, track_id: str) -> int:
+    return len(self.skip_votes.get(track_id, set()))
+
+  def required_skip_votes(self) -> int:
+    """Votes needed to skip: more than half of the people in the room."""
+    return len(self.users) // 2 + 1
 
 
 class PendingAuth(pydantic.BaseModel):

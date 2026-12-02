@@ -57,6 +57,13 @@ class SpotifyNotConnectedException(MusicControllerHttpException):
   description = 'The room host has not connected a Spotify account.'
 
 
+class NothingPlayingException(MusicControllerHttpException):
+  """Raised when a skip vote arrives while no song is playing."""
+
+  code = HTTPStatus.CONFLICT
+  description = 'Nothing is playing right now.'
+
+
 class SpotifyNotConfiguredException(MusicControllerHttpException):
   code = HTTPStatus.SERVICE_UNAVAILABLE
   description = 'Spotify credentials are not configured on the server.'

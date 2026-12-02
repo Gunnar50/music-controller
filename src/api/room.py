@@ -58,6 +58,9 @@ def build_state(room: Room, user_id: str) -> api.RoomStateResponse:
     users=build_users(room),
     track=api.TrackResponse(**track.model_dump()) if track else None,
     error=error,
+    skip_votes=room.skip_vote_count(track.track_id) if track else 0,
+    skip_votes_required=room.required_skip_votes(),
+    has_voted_skip=bool(track and room.has_skip_vote(track.track_id, user_id)),
   )
 
 

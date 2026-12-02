@@ -195,6 +195,49 @@ def skip_song(room_code: str) -> api.PlaybackResponse:
   )
 
 
+@ROUTES.route('/<string:room_code>/vote', methods=('POST',))
+@flask_helpers.json_handler
+def vote_skip(room_code: str) -> api.VoteSkipResponse:
+  room = get_room_or_404(room_code)
+  user_id = require_member(room)
+  access_token = require_spotify(room)
+
+  try:
+    track = spotify.get_room_track(room, force=True)
+  except spotify.SpotifyError as error:
+    raise exceptions.SpotifyApiException(description=str(error)) from error
+
+  if track is None:
+    raise exceptions.NothingPlayingException
+
+  room.add_skip_vote(track.track_id, user_id)
+  votes = room.skip_vote_count(track.track_id)
+  required = room.required_skip_votes()
+
+  if votes < required:
+    return api.VoteSkipResponse(
+      message='Vote counted',
+      votes=votes,
+      required=required,
+      skipped=False,
+      is_playing=track.is_playing,
+    )
+
+  try:
+    spotify.skip(access_token)
+    next_track = spotify.get_room_track(room, force=True)
+  except spotify.SpotifyError as error:
+    raise exceptions.SpotifyApiException(description=str(error)) from error
+
+  return api.VoteSkipResponse(
+    message='Skipped',
+    votes=votes,
+    required=required,
+    skipped=True,
+    is_playing=bool(next_track and next_track.is_playing),
+  )
+
+
 @ROUTES.route('/<string:room_code>/search')
 @flask_helpers.json_handler
 def search_tracks(room_code: str) -> api.SearchTracksResponse:

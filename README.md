@@ -83,6 +83,7 @@ Spotify APIs
 - Play song (host only) - `POST /api/spotify/<room_code>/play`
 - Pause song (host only) - `POST /api/spotify/<room_code>/pause`
 - Skip song (host only) - `POST /api/spotify/<room_code>/skip`
+- Vote to skip (anyone in the room, one vote per song) - `POST /api/spotify/<room_code>/vote`
 - Search songs (anyone in the room) - `GET /api/spotify/<room_code>/search?query=<text>`
 - List the queue (anyone in the room) - `GET /api/spotify/<room_code>/queue`
 - Add to the queue (anyone in the room) - `POST /api/spotify/<room_code>/queue` with `{"track_id": "..."}`
@@ -93,4 +94,7 @@ transfers playback to an available device with `play: false`, which activates
 it without starting music. At least one Spotify app must be open on a phone or
 computer, otherwise Spotify has no device to target.
 
-Not implemented yet: vote to skip, removing songs from the queue.
+A skip vote needs more than half of the room: two people need both votes, three
+people need two votes. Votes reset when the song changes.
+
+Not implemented yet: removing songs from the queue.

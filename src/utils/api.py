@@ -50,6 +50,9 @@ class RoomStateResponse(pydantic.BaseModel):
   users: list[RoomUserResponse]
   track: TrackResponse | None = None
   error: str | None = None
+  skip_votes: int = 0
+  skip_votes_required: int = 0
+  has_voted_skip: bool = False
 
 
 class RoomActionResponse(pydantic.BaseModel):
@@ -87,3 +90,11 @@ class QueueResponse(pydantic.BaseModel):
 class AddToQueueResponse(pydantic.BaseModel):
   message: str
   track: TrackResponse
+
+
+class VoteSkipResponse(pydantic.BaseModel):
+  message: str
+  votes: int
+  required: int
+  skipped: bool
+  is_playing: bool

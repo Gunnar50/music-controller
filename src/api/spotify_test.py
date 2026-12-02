@@ -443,3 +443,155 @@ def test_add_to_queue_requires_track_id(app, host):
   response = host[0].post(f'/api/spotify/{room_code}/queue', json={})
 
   assert response.status_code == 400
+
+
+def playing_payload(track_id='track-1', name='Song'):
+  return {
+    'progress_ms': 0,
+    'is_playing': True,
+    'item': {
+      'id': track_id,
+      'name': name,
+      'duration_ms': 200000,
+      'artists': [{'name': 'Artist'}],
+      'album': {'name': 'Album', 'images': []},
+    },
+  }
+
+
+def join_guest(app, room_code, username='ana'):
+  client = app.test_client()
+  client.post(f'/api/room/{room_code}', json={'username': username})
+  return client
+
+
+def test_vote_requires_member(app, host):
+  _, room_code = host
+  connect_spotify(room_code)
+
+  response = app.test_client().post(f'/api/spotify/{room_code}/vote')
+
+  assert response.status_code == 403
+  assert (
+    response.get_json()['description'] == 'Join the room before doing this.'
+  )
+
+
+def test_vote_requires_spotify(app, host):
+  _, room_code = host
+  disconnect_spotify(room_code)
+
+  response = host[0].post(f'/api/spotify/{room_code}/vote')
+
+  assert response.status_code == 409
+
+
+def test_vote_without_playing_song(app, host, monkeypatch):
+  _, room_code = host
+  connect_spotify(room_code)
+  monkeypatch.setattr(spotify, 'get_currently_playing', lambda _token: None)
+
+  response = host[0].post(f'/api/spotify/{room_code}/vote')
+
+  assert response.status_code == 409
+  assert response.get_json()['description'] == 'Nothing is playing right now.'
+
+
+def test_single_guest_vote_does_not_skip_two_people(app, host, monkeypatch):
+  _, room_code = host
+  connect_spotify(room_code)
+  guest = join_guest(app, room_code)
+  skipped = []
+  monkeypatch.setattr(spotify, 'skip', lambda token: skipped.append(token))
+  monkeypatch.setattr(
+    spotify, 'get_currently_playing', lambda _token: playing_payload()
+  )
+
+  response = guest.post(f'/api/spotify/{room_code}/vote')
+  payload = response.get_json()
+
+  assert response.status_code == 200
+  assert payload == {
+    'message': 'Vote counted',
+    'votes': 1,
+    'required': 2,
+    'skipped': False,
+    'is_playing': True,
+  }
+  assert skipped == []
+
+
+def test_host_vote_completes_skip_for_two_people(app, host, monkeypatch):
+  client, room_code = host
+  connect_spotify(room_code)
+  guest = join_guest(app, room_code)
+  skipped = []
+  monkeypatch.setattr(spotify, 'skip', lambda token: skipped.append(token))
+  monkeypatch.setattr(
+    spotify, 'get_currently_playing', lambda _token: playing_payload()
+  )
+
+  guest.post(f'/api/spotify/{room_code}/vote')
+  response = client.post(f'/api/spotify/{room_code}/vote')
+  payload = response.get_json()
+
+  assert response.status_code == 200
+  assert payload['skipped'] is True
+  assert payload['votes'] == 2
+  assert payload['required'] == 2
+  assert skipped == ['access']
+
+
+def test_two_of_three_votes_skip(app, host, monkeypatch):
+  _, room_code = host
+  connect_spotify(room_code)
+  ana = join_guest(app, room_code, 'ana')
+  bia = join_guest(app, room_code, 'bia')
+  skipped = []
+  monkeypatch.setattr(spotify, 'skip', lambda token: skipped.append(token))
+  monkeypatch.setattr(
+    spotify, 'get_currently_playing', lambda _token: playing_payload()
+  )
+
+  first = ana.post(f'/api/spotify/{room_code}/vote').get_json()
+  second = bia.post(f'/api/spotify/{room_code}/vote').get_json()
+
+  assert first['required'] == 2
+  assert first['skipped'] is False
+  assert second['skipped'] is True
+  assert skipped == ['access']
+
+
+def test_duplicate_vote_is_not_counted(app, host, monkeypatch):
+  _, room_code = host
+  connect_spotify(room_code)
+  guest = join_guest(app, room_code)
+  monkeypatch.setattr(spotify, 'skip', lambda _token: None)
+  monkeypatch.setattr(
+    spotify, 'get_currently_playing', lambda _token: playing_payload()
+  )
+
+  guest.post(f'/api/spotify/{room_code}/vote')
+  response = guest.post(f'/api/spotify/{room_code}/vote')
+
+  assert response.status_code == 200
+  assert response.get_json()['votes'] == 1
+  assert response.get_json()['skipped'] is False
+
+
+def test_state_reports_votes(app, host, monkeypatch):
+  client, room_code = host
+  connect_spotify(room_code)
+  guest = join_guest(app, room_code)
+  monkeypatch.setattr(
+    spotify, 'get_currently_playing', lambda _token: playing_payload()
+  )
+
+  guest.post(f'/api/spotify/{room_code}/vote')
+  guest_state = guest.get(f'/api/room/{room_code}/state').get_json()
+  host_state = client.get(f'/api/room/{room_code}/state').get_json()
+
+  assert guest_state['skip_votes'] == 1
+  assert guest_state['skip_votes_required'] == 2
+  assert guest_state['has_voted_skip'] is True
+  assert host_state['has_voted_skip'] is False

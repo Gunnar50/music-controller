@@ -231,6 +231,15 @@ button:disabled {
   margin-top: 20px;
 }
 
+.host-controls {
+  display: flex;
+  gap: 12px;
+}
+
+.host-controls[hidden] {
+  display: none;
+}
+
 .user-list {
   list-style: none;
   margin: 0;

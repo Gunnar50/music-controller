@@ -70,6 +70,59 @@ def test_remove_user_unknown_room_returns_false():
   assert not manager.remove_user('ZZZZZ', 'guest-1')
 
 
+def test_required_skip_votes_is_more_than_half():
+  manager = RoomManager()
+  room = manager.create_room(host_id='host-1', username='gustavo')
+
+  assert room.required_skip_votes() == 1
+
+  manager.join_room(room.room_code, 'guest-1', 'ana')
+  assert room.required_skip_votes() == 2
+
+  manager.join_room(room.room_code, 'guest-2', 'bia')
+  assert room.required_skip_votes() == 2
+
+  manager.join_room(room.room_code, 'guest-3', 'caio')
+  assert room.required_skip_votes() == 3
+
+
+def test_skip_vote_is_single_per_user():
+  manager = RoomManager()
+  room = manager.create_room(host_id='host-1', username='gustavo')
+
+  assert room.add_skip_vote('track-1', 'host-1')
+  assert not room.add_skip_vote('track-1', 'host-1')
+  assert room.skip_vote_count('track-1') == 1
+  assert room.has_skip_vote('track-1', 'host-1')
+
+
+def test_skip_votes_reset_when_track_changes():
+  manager = RoomManager()
+  room = manager.create_room(host_id='host-1', username='gustavo')
+  room.set_playback(
+    Track(track_id='1', name='Song', artists='Artist', album='Album')
+  )
+  room.add_skip_vote('1', 'host-1')
+
+  room.set_playback(
+    Track(track_id='2', name='Next', artists='Artist', album='Album')
+  )
+
+  assert room.skip_vote_count('1') == 0
+  assert room.skip_vote_count('2') == 0
+
+
+def test_removing_user_drops_their_vote():
+  manager = RoomManager()
+  room = manager.create_room(host_id='host-1', username='gustavo')
+  manager.join_room(room.room_code, 'guest-1', 'ana')
+  room.add_skip_vote('track-1', 'guest-1')
+
+  manager.remove_user(room.room_code, 'guest-1')
+
+  assert room.skip_vote_count('track-1') == 0
+
+
 def test_playback_cache_expires(monkeypatch):
   manager = RoomManager()
   room = manager.create_room(host_id='host-1', username='gustavo')

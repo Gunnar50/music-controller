@@ -57,9 +57,18 @@
           <p id="track-time" class="track-time">0:00 / 0:00</p>
         </div>
       </div>
-      <div class="controls" id="controls" {% if not is_host %}hidden{% endif %}>
-        <button type="button" id="playback-button">Play</button>
-        <button type="button" id="skip-button" class="secondary">Skip</button>
+      <div class="controls" id="controls">
+        <div
+          class="host-controls"
+          id="host-controls"
+          {% if not is_host %}hidden{% endif %}
+        >
+          <button type="button" id="playback-button">Play</button>
+          <button type="button" id="skip-button" class="secondary">Skip</button>
+        </div>
+        <button type="button" id="vote-skip-button" class="secondary">
+          Vote to skip
+        </button>
       </div>
       <p class="error" id="error" hidden></p>
     </section>

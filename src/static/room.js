@@ -10,6 +10,7 @@ const trackTime = document.getElementById('track-time');
 const errorBox = document.getElementById('error');
 const playbackButton = document.getElementById('playback-button');
 const skipButton = document.getElementById('skip-button');
+const voteSkipButton = document.getElementById('vote-skip-button');
 const copyCodeButton = document.getElementById('copy-code-button');
 const leaveButton = document.getElementById('leave-button');
 const userList = document.getElementById('user-list');
@@ -23,6 +24,9 @@ const queueSection = document.querySelector('.queue-section');
 
 let currentTrack = null;
 let syncedAt = Date.now();
+let skipVotes = 0;
+let skipVotesRequired = 0;
+let hasVotedSkip = false;
 
 function formatTime(milliseconds) {
   const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -36,11 +40,27 @@ function showError(message) {
   errorBox.hidden = !message;
 }
 
+function renderVote() {
+  if (!voteSkipButton) {
+    return;
+  }
+  if (!currentTrack) {
+    voteSkipButton.textContent = 'Vote to skip';
+    voteSkipButton.disabled = true;
+    return;
+  }
+  voteSkipButton.disabled = hasVotedSkip;
+  voteSkipButton.textContent = hasVotedSkip
+    ? `Vote counted (${skipVotes}/${skipVotesRequired})`
+    : `Vote to skip (${skipVotes}/${skipVotesRequired})`;
+}
+
 function renderTrack() {
   if (playbackButton) {
     const isPlaying = Boolean(currentTrack && currentTrack.is_playing);
     playbackButton.textContent = isPlaying ? 'Pause' : 'Play';
   }
+  renderVote();
 
   if (!currentTrack) {
     trackName.textContent = 'Nothing playing';
@@ -144,6 +164,9 @@ async function refresh() {
     }
     const state = await response.json();
     currentTrack = state.track;
+    skipVotes = state.skip_votes;
+    skipVotesRequired = state.skip_votes_required;
+    hasVotedSkip = state.has_voted_skip;
     syncedAt = Date.now();
     renderTrack();
     showError(state.error || '');
@@ -192,6 +215,38 @@ if (playbackButton) {
 
 if (skipButton) {
   skipButton.addEventListener('click', () => control('skip'));
+}
+
+async function voteSkip() {
+  if (!voteSkipButton) {
+    return;
+  }
+  voteSkipButton.disabled = true;
+  try {
+    const response = await fetch(`/api/spotify/${roomCode}/vote`, {
+      method: 'POST',
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showError(
+        payload.description || payload.message || 'Could not count the vote.',
+      );
+      return;
+    }
+    showError('');
+    skipVotes = payload.votes;
+    skipVotesRequired = payload.required;
+    hasVotedSkip = true;
+    await refresh();
+  } catch (error) {
+    showError('Cannot reach the server.');
+  } finally {
+    renderVote();
+  }
+}
+
+if (voteSkipButton) {
+  voteSkipButton.addEventListener('click', voteSkip);
 }
 
 async function copyText(text) {
