@@ -90,18 +90,6 @@
 
     {% if is_host %}
       <section class="card">
-        <h2>Spotify</h2>
-        <p id="spotify-status" class="subtitle">Not connected.</p>
-        <a
-          class="button"
-          id="spotify-connect"
-          href="/api/spotify/auth/{{ room_code }}"
-        >
-          Connect Spotify
-        </a>
-      </section>
-
-      <section class="card">
         <h2>In this room</h2>
         <ul id="user-list" class="user-list"></ul>
       </section>

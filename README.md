@@ -64,7 +64,10 @@ Pages
 
 Room APIs
 
-- Create a room - `POST /api/room` with `{"username": "..."}`
+- Create a room - `POST /api/room` with `{"username": "..."}`. Returns the
+  Spotify authorize URL in `redirect_url`; the room is only created when the
+  OAuth callback succeeds, so a denied or abandoned authorization leaves no
+  room behind.
 - Join a room - `POST /api/room/<room_code>` with `{"username": "..."}`
 - Leave a room (host leaves, room is deleted) - `POST /api/room/<room_code>/leave`
 - Room state (polled every 2s by the room page) - `GET /api/room/<room_code>/state`
@@ -74,7 +77,8 @@ Room APIs
 Spotify APIs
 
 - Auth (host only, redirects to Spotify) - `GET /api/spotify/auth/<room_code>`
-- OAuth callback - `GET /api/spotify/callback`
+- OAuth callback - `GET /api/spotify/callback` (creates the room when the
+  authorization started from room creation)
 - Get current playing song - `GET /api/spotify/<room_code>`
 - Play song (host only) - `POST /api/spotify/<room_code>/play`
 - Pause song (host only) - `POST /api/spotify/<room_code>/pause`

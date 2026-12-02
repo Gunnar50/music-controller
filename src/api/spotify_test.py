@@ -52,10 +52,30 @@ def app():
 
 
 @pytest.fixture
-def host(app):
+def host(app, monkeypatch):
   client = app.test_client()
+  monkeypatch.setattr(
+    spotify,
+    'exchange_code',
+    lambda _code: {
+      'access_token': 'access',
+      'refresh_token': 'refresh',
+      'expires_in': 3600,
+      'scope': 'scope',
+    },
+  )
   response = client.post('/api/room/', json={'username': 'gustavo'})
-  return client, response.get_json()['room_code']
+  state = response.get_json()['redirect_url'].split('state=')[1].split('&')[0]
+  callback = client.get(f'/api/spotify/callback?state={state}&code=code')
+  return client, callback.headers['Location'].rsplit('/', 1)[1]
+
+
+def disconnect_spotify(room_code):
+  room = room_manager.get_room(room_code)
+  assert room is not None
+  room.spotify = None
+  room.set_playback(None)
+  return room
 
 
 def get_state(client, room_code):
@@ -180,6 +200,7 @@ def test_auth_unknown_room(app):
 
 def test_current_song_requires_spotify(app, host):
   _, room_code = host
+  disconnect_spotify(room_code)
 
   response = host[0].get(f'/api/spotify/{room_code}')
 
@@ -290,6 +311,7 @@ def test_play_and_pause_return_playback(app, host, monkeypatch):
 
 def test_skip_requires_spotify(app, host):
   _, room_code = host
+  disconnect_spotify(room_code)
 
   response = host[0].post(f'/api/spotify/{room_code}/skip')
 
@@ -347,6 +369,7 @@ def test_search_requires_member(app, host):
 
 def test_search_requires_spotify(app, host):
   _, room_code = host
+  disconnect_spotify(room_code)
 
   response = host[0].get(f'/api/spotify/{room_code}/search?query=song')
 

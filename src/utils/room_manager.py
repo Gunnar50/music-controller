@@ -81,10 +81,17 @@ class Room(pydantic.BaseModel):
 
 
 class PendingAuth(pydantic.BaseModel):
+  """An OAuth round trip that is waiting for Spotify to call back.
+
+  A pending auth either belongs to an existing room, or carries the username
+  for a room that must be created once Spotify authorizes the host.
+  """
+
   state: str
-  room_code: str
   user_id: str
   created_at: datetime.datetime
+  room_code: str = ''
+  username: str = ''
 
 
 class PendingAuthStore:
@@ -95,12 +102,15 @@ class PendingAuthStore:
     self.ttl_seconds = ttl_seconds
     self.by_state: dict[str, PendingAuth] = {}
 
-  def create(self, room_code: str, user_id: str) -> PendingAuth:
+  def create(
+    self, room_code: str, user_id: str, username: str = ''
+  ) -> PendingAuth:
     self._prune()
     pending = PendingAuth(
       state=secrets.token_urlsafe(16),
       room_code=room_code,
       user_id=user_id,
+      username=username,
       created_at=datetime.datetime.now(datetime.UTC),
     )
     self.by_state[pending.state] = pending

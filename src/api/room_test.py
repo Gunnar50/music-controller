@@ -1,6 +1,7 @@
 import pytest
 
 import main
+from utils import spotify
 from utils.room_manager import pending_auth
 from utils.room_manager import room_manager
 
@@ -8,7 +9,12 @@ from utils.room_manager import room_manager
 @pytest.fixture
 def app():
   application = main.app
-  application.config.update(TESTING=True)
+  application.config.update(
+    TESTING=True,
+    SPOTIFY_CLIENT_ID='client-id',
+    SPOTIFY_CLIENT_SECRET='client-secret',
+    SPOTIFY_REDIRECT_URI='http://127.0.0.1:5000/api/spotify/callback',
+  )
   room_manager.clear()
   pending_auth.clear()
   yield application
@@ -16,21 +22,45 @@ def app():
   pending_auth.clear()
 
 
+@pytest.fixture(autouse=True)
+def fake_spotify(monkeypatch):
+  monkeypatch.setattr(
+    spotify,
+    'exchange_code',
+    lambda _code: {
+      'access_token': 'access',
+      'refresh_token': 'refresh',
+      'expires_in': 3600,
+      'scope': 'scope',
+    },
+  )
+  monkeypatch.setattr(spotify, 'ensure_active_device', lambda _token: None)
+  monkeypatch.setattr(spotify, 'get_currently_playing', lambda _token: None)
+
+
+def authorize(client, username):
+  """Create a room through the Spotify round trip and return its code."""
+  response = client.post('/api/room/', json={'username': username})
+  state = response.get_json()['redirect_url'].split('state=')[1].split('&')[0]
+  callback = client.get(f'/api/spotify/callback?state={state}&code=code')
+  return callback.headers['Location'].rsplit('/', 1)[1]
+
+
 @pytest.fixture
 def host(app):
   client = app.test_client()
-  response = client.post('/api/room/', json={'username': 'gustavo'})
-  return client, response.get_json()['room_code']
+  return client, authorize(client, 'gustavo')
 
 
-def test_create_room_returns_model(app):
+def test_create_room_redirects_to_spotify(app):
   response = app.test_client().post('/api/room/', json={'username': 'gustavo'})
   payload = response.get_json()
 
   assert response.status_code == 200
-  assert payload['message'] == 'Room created'
-  assert len(payload['room_code']) == 5
-  assert payload['redirect_url'] == f'/room/{payload["room_code"]}'
+  assert payload['message'] == 'Connect Spotify to finish creating the room'
+  assert payload['room_code'] == ''
+  assert payload['redirect_url'].startswith(spotify.AUTHORIZE_URL)
+  assert room_manager.room_by_id == {}
 
 
 def test_create_room_requires_username(app):
@@ -38,6 +68,38 @@ def test_create_room_requires_username(app):
 
   assert response.status_code == 400
   assert response.get_json()['description'] == 'Invalid params given.'
+
+
+def test_create_room_requires_spotify_config(app):
+  app.config['SPOTIFY_CLIENT_ID'] = ''
+
+  response = app.test_client().post('/api/room/', json={'username': 'gustavo'})
+
+  assert response.status_code == 503
+  assert room_manager.room_by_id == {}
+
+
+def test_callback_creates_room(app):
+  client = app.test_client()
+  room_code = authorize(client, 'gustavo')
+
+  room = room_manager.get_room(room_code)
+  assert room is not None
+  assert [user.username for user in room.list_users()] == ['gustavo']
+  assert room.list_users()[0].is_host is True
+  assert room.spotify is not None
+  assert room.spotify.access_token == 'access'
+
+
+def test_callback_denied_creates_no_room(app):
+  client = app.test_client()
+  response = client.post('/api/room/', json={'username': 'gustavo'})
+  state = response.get_json()['redirect_url'].split('state=')[1].split('&')[0]
+
+  callback = client.get(f'/api/spotify/callback?state={state}&error=denied')
+
+  assert callback.status_code == 502
+  assert room_manager.room_by_id == {}
 
 
 def test_join_room_returns_model(app, host):
@@ -91,7 +153,6 @@ def test_state_returns_model(app, host):
   assert payload['room_code'] == room_code
   assert payload['username'] == 'gustavo'
   assert payload['is_host'] is True
-  assert payload['spotify_connected'] is False
   assert payload['track'] is None
   assert payload['error'] is None
 

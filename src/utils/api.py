@@ -47,7 +47,6 @@ class RoomStateResponse(pydantic.BaseModel):
   room_code: str
   username: str
   is_host: bool
-  spotify_connected: bool
   users: list[RoomUserResponse]
   track: TrackResponse | None = None
   error: str | None = None

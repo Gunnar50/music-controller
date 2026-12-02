@@ -86,7 +86,7 @@ def spotify_callback():
       created_at=datetime.datetime.now(datetime.UTC),
     )
 
-  room = get_room_or_404(pending.room_code)
+  room = get_room_or_404(pending.room_code) if pending.room_code else None
 
   if params.error or not params.code:
     raise exceptions.SpotifyApiException(
@@ -97,6 +97,13 @@ def spotify_callback():
     payload = spotify.exchange_code(params.code)
   except spotify.SpotifyError as error:
     raise exceptions.SpotifyApiException(description=str(error)) from error
+
+  if room is None:
+    if not pending.username:
+      raise exceptions.InvalidOAuthStateException
+    room = room_manager.create_room(
+      host_id=pending.user_id, username=pending.username
+    )
 
   room.set_spotify_tokens(SpotifyTokens(**spotify.build_tokens(payload)))
   room.set_playback(None)

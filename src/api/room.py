@@ -6,6 +6,7 @@ from utils import api
 from utils import exceptions
 from utils import flask_helpers
 from utils import spotify
+from utils.room_manager import pending_auth
 from utils.room_manager import Room
 from utils.room_manager import room_manager
 
@@ -43,7 +44,6 @@ def build_state(room: Room, user_id: str) -> api.RoomStateResponse:
     room_code=room.room_code,
     username=user.username if user else '',
     is_host=room.host_id == user_id,
-    spotify_connected=room.spotify is not None,
     users=[
       api.RoomUserResponse(
         user_id=room_user.user_id,
@@ -62,16 +62,19 @@ def build_state(room: Room, user_id: str) -> api.RoomStateResponse:
 def create_room() -> api.RoomActionResponse:
   params, _ = flask_helpers.get_parameters(api.CreateRoomRequest)
   user_id = get_or_create_user_id()
-  room = room_manager.create_room(host_id=user_id, username=params.username)
 
-  # Store room in user's flask session
-  flask.session['active_room'] = room.room_code
-  flask.session['username'] = params.username
+  if not spotify.is_configured():
+    raise exceptions.SpotifyNotConfiguredException
+
+  # The room is only created once Spotify authorizes the host, so a failed or
+  # abandoned authorization leaves no room behind.
+  pending = pending_auth.create('', user_id, params.username)
+  flask.session['spotify_state'] = pending.state
 
   return api.RoomActionResponse(
-    message='Room created',
-    room_code=room.room_code,
-    redirect_url=f'/room/{room.room_code}',
+    message='Connect Spotify to finish creating the room',
+    room_code='',
+    redirect_url=spotify.get_authorize_url(pending.state),
   )
 
 

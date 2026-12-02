@@ -12,8 +12,6 @@ const playbackButton = document.getElementById('playback-button');
 const skipButton = document.getElementById('skip-button');
 const copyCodeButton = document.getElementById('copy-code-button');
 const leaveButton = document.getElementById('leave-button');
-const spotifyStatus = document.getElementById('spotify-status');
-const spotifyConnect = document.getElementById('spotify-connect');
 const userList = document.getElementById('user-list');
 const searchForm = document.getElementById('search-form');
 const searchInput = document.getElementById('search-input');
@@ -77,16 +75,6 @@ function renderTrack() {
   )}`;
 }
 
-function renderSpotify(connected) {
-  if (!spotifyStatus || !spotifyConnect) {
-    return;
-  }
-  spotifyStatus.textContent = connected
-    ? 'Connected. Playback is controlled from this room.'
-    : 'Not connected.';
-  spotifyConnect.hidden = connected;
-}
-
 function renderUsers(users) {
   if (!userList) {
     return;
@@ -118,7 +106,6 @@ async function refresh() {
     renderTrack();
     showError(state.error || '');
     if (isHost) {
-      renderSpotify(state.spotify_connected);
       renderUsers(state.users);
     }
   } catch (error) {
