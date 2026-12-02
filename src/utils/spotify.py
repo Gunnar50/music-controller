@@ -104,6 +104,10 @@ def pause(access_token: str) -> None:
   _api_request('PUT', '/me/player/pause', access_token)
 
 
+def skip(access_token: str) -> None:
+  _api_request('POST', '/me/player/next', access_token)
+
+
 def _api_request(
   method: str, path: str, access_token: str
 ) -> requests.Response:

@@ -78,5 +78,6 @@ Spotify APIs
 - Get current playing song - `GET /api/spotify/<room_code>`
 - Play song (host only) - `POST /api/spotify/<room_code>/play`
 - Pause song (host only) - `POST /api/spotify/<room_code>/pause`
+- Skip song (host only) - `POST /api/spotify/<room_code>/skip`
 
-Not implemented yet: search, queue, vote to skip, skip.
+Not implemented yet: search, queue, vote to skip.

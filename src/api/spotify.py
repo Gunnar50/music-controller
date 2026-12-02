@@ -148,3 +148,21 @@ def pause_song(room_code: str) -> api.PlaybackResponse:
     raise exceptions.SpotifyApiException(description=str(error)) from error
 
   return api.PlaybackResponse(message='Paused', is_playing=False)
+
+
+@ROUTES.route('/<string:room_code>/skip', methods=('POST',))
+@flask_helpers.json_handler
+def skip_song(room_code: str) -> api.PlaybackResponse:
+  room = get_room_or_404(room_code)
+  require_host(room)
+  access_token = require_spotify(room)
+
+  try:
+    spotify.skip(access_token)
+    track = spotify.get_room_track(room, force=True)
+  except spotify.SpotifyError as error:
+    raise exceptions.SpotifyApiException(description=str(error)) from error
+
+  return api.PlaybackResponse(
+    message='Skipped', is_playing=bool(track and track.is_playing)
+  )

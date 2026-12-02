@@ -9,6 +9,7 @@ const progressBar = document.getElementById('progress-bar');
 const trackTime = document.getElementById('track-time');
 const errorBox = document.getElementById('error');
 const playbackButton = document.getElementById('playback-button');
+const skipButton = document.getElementById('skip-button');
 const copyCodeButton = document.getElementById('copy-code-button');
 const leaveButton = document.getElementById('leave-button');
 const spotifyStatus = document.getElementById('spotify-status');
@@ -121,6 +122,9 @@ async function refresh() {
 
 async function control(action) {
   playbackButton.disabled = true;
+  if (skipButton) {
+    skipButton.disabled = true;
+  }
   try {
     const response = await fetch(
       `/api/spotify/${roomCode}/${action}`,
@@ -139,6 +143,9 @@ async function control(action) {
     showError('Cannot reach the server.');
   } finally {
     playbackButton.disabled = false;
+    if (skipButton) {
+      skipButton.disabled = false;
+    }
   }
 }
 
@@ -146,6 +153,10 @@ if (playbackButton) {
   playbackButton.addEventListener('click', () =>
     control(currentTrack && currentTrack.is_playing ? 'pause' : 'play'),
   );
+}
+
+if (skipButton) {
+  skipButton.addEventListener('click', () => control('skip'));
 }
 
 async function copyText(text) {

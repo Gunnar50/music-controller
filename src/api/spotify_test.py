@@ -209,6 +209,7 @@ def test_play_and_pause_require_host(app, host):
 
   assert guest.post(f'/api/spotify/{room_code}/play').status_code == 403
   assert guest.post(f'/api/spotify/{room_code}/pause').status_code == 403
+  assert guest.post(f'/api/spotify/{room_code}/skip').status_code == 403
 
 
 def test_play_and_pause_return_playback(app, host, monkeypatch):
@@ -234,3 +235,48 @@ def test_play_and_pause_return_playback(app, host, monkeypatch):
   assert play.get_json() == {'message': 'Playing', 'is_playing': True}
   assert pause.status_code == 200
   assert pause.get_json() == {'message': 'Paused', 'is_playing': False}
+
+
+def test_skip_requires_spotify(app, host):
+  _, room_code = host
+
+  response = host[0].post(f'/api/spotify/{room_code}/skip')
+
+  assert response.status_code == 409
+
+
+def test_skip_returns_playback(app, host, monkeypatch):
+  client, room_code = host
+  room = room_manager.get_room(room_code)
+  assert room is not None
+  room.set_spotify_tokens(
+    SpotifyTokens(
+      access_token='access',
+      refresh_token='refresh',
+      expires_at=datetime.datetime.now(datetime.UTC)
+      + datetime.timedelta(hours=1),
+    )
+  )
+  skipped = []
+  monkeypatch.setattr(spotify, 'skip', lambda token: skipped.append(token))
+  monkeypatch.setattr(
+    spotify,
+    'get_currently_playing',
+    lambda _token: {
+      'progress_ms': 0,
+      'is_playing': True,
+      'item': {
+        'id': 'track-2',
+        'name': 'Next song',
+        'duration_ms': 100000,
+        'artists': [{'name': 'Artist'}],
+        'album': {'name': 'Album', 'images': []},
+      },
+    },
+  )
+
+  response = client.post(f'/api/spotify/{room_code}/skip')
+
+  assert response.status_code == 200
+  assert response.get_json() == {'message': 'Skipped', 'is_playing': True}
+  assert skipped == ['access']
