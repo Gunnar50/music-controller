@@ -1,6 +1,7 @@
 import datetime
 
 import flask
+import werkzeug
 
 from utils import api
 from utils import exceptions
@@ -41,10 +42,9 @@ def require_spotify(room: Room) -> str:
     raise exceptions.SpotifyApiException(description=str(error)) from error
 
 
-@ROUTES.route('/auth')
-def spotify_auth():
-  params, _ = flask_helpers.get_parameters(api.RoomCodeRequest)
-  room = get_room_or_404(params.room_code)
+@ROUTES.route('/auth/<string:room_code>')
+def spotify_auth(room_code: str) -> werkzeug.Response:
+  room = get_room_or_404(room_code)
   user_id = require_host(room)
 
   if not spotify.is_configured():
@@ -61,8 +61,6 @@ def spotify_auth():
 def spotify_callback():
   params, _ = flask_helpers.get_parameters(api.SpotifyCallbackRequest)
   state = params.state
-  code = params.code
-  denied = params.error
 
   pending = pending_auth.pop(state) if state else None
   if pending is None:
@@ -80,13 +78,13 @@ def spotify_callback():
 
   room = get_room_or_404(pending.room_code)
 
-  if denied or not code:
+  if params.error or not params.code:
     raise exceptions.SpotifyApiException(
       description='Spotify authorization was denied.'
     )
 
   try:
-    payload = spotify.exchange_code(code)
+    payload = spotify.exchange_code(params.code)
   except spotify.SpotifyError as error:
     raise exceptions.SpotifyApiException(description=str(error)) from error
 
@@ -103,11 +101,10 @@ def spotify_callback():
   return flask.redirect(f'/room/{room.room_code}')
 
 
-@ROUTES.route('/')
+@ROUTES.route('/<string:room_code>')
 @flask_helpers.json_handler
-def get_current_song() -> api.CurrentSongResponse:
-  params, _ = flask_helpers.get_parameters(api.RoomCodeRequest)
-  room = get_room_or_404(params.room_code)
+def get_current_song(room_code: str) -> api.CurrentSongResponse:
+  room = get_room_or_404(room_code)
   require_spotify(room)
 
   try:
@@ -121,11 +118,10 @@ def get_current_song() -> api.CurrentSongResponse:
   return api.CurrentSongResponse(track=api.TrackResponse(**track.model_dump()))
 
 
-@ROUTES.route('/play', methods=('POST',))
+@ROUTES.route('/<string:room_code>/play', methods=('POST',))
 @flask_helpers.json_handler
-def play_song() -> api.PlaybackResponse:
-  params, _ = flask_helpers.get_parameters(api.RoomCodeRequest)
-  room = get_room_or_404(params.room_code)
+def play_song(room_code: str) -> api.PlaybackResponse:
+  room = get_room_or_404(room_code)
   require_host(room)
   access_token = require_spotify(room)
 
@@ -138,11 +134,10 @@ def play_song() -> api.PlaybackResponse:
   return api.PlaybackResponse(message='Playing', is_playing=True)
 
 
-@ROUTES.route('/pause', methods=('POST',))
+@ROUTES.route('/<string:room_code>/pause', methods=('POST',))
 @flask_helpers.json_handler
-def pause_song() -> api.PlaybackResponse:
-  params, _ = flask_helpers.get_parameters(api.RoomCodeRequest)
-  room = get_room_or_404(params.room_code)
+def pause_song(room_code: str) -> api.PlaybackResponse:
+  room = get_room_or_404(room_code)
   require_host(room)
   access_token = require_spotify(room)
 

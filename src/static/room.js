@@ -119,7 +119,7 @@ async function control(action) {
   pauseButton.disabled = true;
   try {
     const response = await fetch(
-      `/api/spotify/${action}?room_code=${roomCode}`,
+      `/api/spotify/${roomCode}/${action}`,
       { method: 'POST' },
     );
     const payload = await response.json().catch(() => ({}));

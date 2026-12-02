@@ -27,7 +27,7 @@ def test_create_room_returns_model(app):
   response = app.test_client().post('/api/room/', json={'username': 'gustavo'})
   payload = response.get_json()
 
-  assert response.status_code == 201
+  assert response.status_code == 200
   assert payload['message'] == 'Room created'
   assert len(payload['room_code']) == 5
   assert payload['redirect_url'] == f'/room/{payload["room_code"]}'

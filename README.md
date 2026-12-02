@@ -73,10 +73,10 @@ Room APIs
 
 Spotify APIs
 
-- Auth (host only, redirects to Spotify) - `GET /api/spotify/auth?room_code=<room_code>`
+- Auth (host only, redirects to Spotify) - `GET /api/spotify/auth/<room_code>`
 - OAuth callback - `GET /api/spotify/callback`
-- Get current playing song - `GET /api/spotify/?room_code=<room_code>`
-- Play song (host only) - `POST /api/spotify/play?room_code=<room_code>`
-- Pause song (host only) - `POST /api/spotify/pause?room_code=<room_code>`
+- Get current playing song - `GET /api/spotify/<room_code>`
+- Play song (host only) - `POST /api/spotify/<room_code>/play`
+- Pause song (host only) - `POST /api/spotify/<room_code>/pause`
 
 Not implemented yet: search, queue, vote to skip, skip.

@@ -10,10 +10,6 @@ class JoinRoomRequest(pydantic.BaseModel):
   username: str = pydantic.Field(min_length=1, max_length=32)
 
 
-class RoomCodeRequest(pydantic.BaseModel):
-  room_code: str = pydantic.Field(min_length=1, max_length=16)
-
-
 class SpotifyCallbackRequest(pydantic.BaseModel):
   state: str = pydantic.Field(min_length=1)
   code: str = ''
