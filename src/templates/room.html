@@ -75,7 +75,12 @@
           autocomplete="off"
           required
         >
-        <button type="submit">Search</button>
+        <div class="form-actions">
+          <button type="submit">Search</button>
+          <button type="button" class="secondary" id="clear-search-button">
+            Clear
+          </button>
+        </div>
       </form>
       <ul id="search-results" class="track-list"></ul>
       <p class="label queue-label">Up next</p>

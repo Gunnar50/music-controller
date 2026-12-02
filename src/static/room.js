@@ -18,6 +18,7 @@ const userList = document.getElementById('user-list');
 const searchForm = document.getElementById('search-form');
 const searchInput = document.getElementById('search-input');
 const searchResults = document.getElementById('search-results');
+const clearSearchButton = document.getElementById('clear-search-button');
 const queueList = document.getElementById('queue-list');
 const queueEmpty = document.getElementById('queue-empty');
 
@@ -318,6 +319,14 @@ if (searchForm) {
     if (query) {
       await search(query);
     }
+  });
+}
+
+if (clearSearchButton) {
+  clearSearchButton.addEventListener('click', () => {
+    searchInput.value = '';
+    searchResults.replaceChildren();
+    searchInput.focus();
   });
 }
 

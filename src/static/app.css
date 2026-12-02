@@ -258,6 +258,11 @@ button:disabled {
   margin-top: 20px;
 }
 
+.form-actions {
+  display: flex;
+  gap: 12px;
+}
+
 .track-list {
   list-style: none;
   margin: 0;
