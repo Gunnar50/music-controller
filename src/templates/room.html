@@ -9,7 +9,30 @@
     <header class="room-header">
       <div>
         <p class="label">Room code</p>
-        <p class="room-code">{{ room_code }}</p>
+        <div class="room-code-row">
+          <p class="room-code">{{ room_code }}</p>
+          <button
+            type="button"
+            class="icon-button"
+            id="copy-code-button"
+            aria-label="Copy room code"
+            title="Copy room code"
+          >
+            <svg
+              class="icon-copy"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="9" y="9" width="12" height="12" rx="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </button>
+        </div>
       </div>
       <div class="room-actions">
         <span class="badge">

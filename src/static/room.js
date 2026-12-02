@@ -9,6 +9,7 @@ const progressBar = document.getElementById('progress-bar');
 const trackTime = document.getElementById('track-time');
 const errorBox = document.getElementById('error');
 const playbackButton = document.getElementById('playback-button');
+const copyCodeButton = document.getElementById('copy-code-button');
 const leaveButton = document.getElementById('leave-button');
 const spotifyStatus = document.getElementById('spotify-status');
 const spotifyConnect = document.getElementById('spotify-connect');
@@ -145,6 +146,47 @@ if (playbackButton) {
   playbackButton.addEventListener('click', () =>
     control(currentTrack && currentTrack.is_playing ? 'pause' : 'play'),
   );
+}
+
+async function copyText(text) {
+  if (!navigator.clipboard) {
+    throw new Error('Clipboard is unavailable');
+  }
+  await navigator.clipboard.writeText(text);
+}
+
+function showCopied() {
+  copyCodeButton.classList.add('copied');
+  copyCodeButton.title = 'Copied!';
+  setTimeout(() => {
+    copyCodeButton.classList.remove('copied');
+    copyCodeButton.title = 'Copy room code';
+  }, 1500);
+}
+
+function selectRoomCode() {
+  const roomCodeElement = document.querySelector('.room-code');
+  if (!roomCodeElement) {
+    return;
+  }
+  const range = document.createRange();
+  range.selectNodeContents(roomCodeElement);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+if (copyCodeButton) {
+  copyCodeButton.addEventListener('click', async () => {
+    try {
+      await copyText(roomCode);
+      showCopied();
+    } catch (error) {
+      // Plain http on a LAN address has no clipboard API, so select it instead
+      selectRoomCode();
+      showError('Copy is blocked here. The code is selected, press Ctrl/Cmd+C.');
+    }
+  });
 }
 
 leaveButton.addEventListener('click', async () => {
