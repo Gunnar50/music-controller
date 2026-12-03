@@ -64,6 +64,13 @@ class NothingPlayingException(MusicControllerHttpException):
   description = 'Nothing is playing right now.'
 
 
+class TrackAlreadyQueuedException(MusicControllerHttpException):
+  """Raised when the track is already in the room's pending queue."""
+
+  code = HTTPStatus.CONFLICT
+  description = 'That song is already in the queue.'
+
+
 class SpotifyNotConfiguredException(MusicControllerHttpException):
   code = HTTPStatus.SERVICE_UNAVAILABLE
   description = 'Spotify credentials are not configured on the server.'

@@ -83,8 +83,14 @@ class SearchTracksResponse(pydantic.BaseModel):
   tracks: list[TrackResponse]
 
 
+class QueueItemResponse(TrackResponse):
+  source: str
+  added_by: str | None = None
+  locked: bool = False
+
+
 class QueueResponse(pydantic.BaseModel):
-  queue: list[TrackResponse]
+  queue: list[QueueItemResponse]
 
 
 class AddToQueueResponse(pydantic.BaseModel):

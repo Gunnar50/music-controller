@@ -98,6 +98,20 @@ class Track(pydantic.BaseModel):
   is_playing: bool = False
 
 
+class QueuedTrack(pydantic.BaseModel):
+  track: Track
+  added_by: str
+  added_at: datetime.datetime
+
+
+class PendingQueue(pydantic.BaseModel):
+  """Tracks added by guests that still have to be pushed to Spotify."""
+
+  tracks: list[QueuedTrack] = pydantic.Field(default_factory=list)
+  locked_track_id: str = ''
+  locked_added_by: str = ''
+
+
 PLAYBACK_CACHE_SECONDS = 2
 
 # Playback changes every couple of seconds, so it is cached in process memory
@@ -120,6 +134,7 @@ class Room(TrackedModel):
   users = PydanticJsonProperty(data_model=RoomUser, repeated=True)
   spotify = PydanticJsonProperty(data_model=SpotifyTokens)
   skip_votes = PydanticJsonProperty(data_model=SkipVotes)
+  pending_queue = PydanticJsonProperty(data_model=PendingQueue)
 
   @property
   def room_code(self) -> str:
@@ -215,6 +230,53 @@ class Room(TrackedModel):
   def required_skip_votes(self) -> int:
     """Votes needed to skip: more than half of the people in the room."""
     return len(self.users or []) // 2 + 1
+
+  def get_pending_queue(self) -> PendingQueue:
+    return self.pending_queue or PendingQueue()
+
+  def add_pending_track(self, track: Track, user_id: str) -> bool:
+    """Append a track to the pending queue. False when it is already there."""
+    pending = self.get_pending_queue()
+    if track.track_id == pending.locked_track_id:
+      return False
+    if any(
+      queued.track.track_id == track.track_id for queued in pending.tracks
+    ):
+      return False
+    pending.tracks.append(
+      QueuedTrack(
+        track=track,
+        added_by=user_id,
+        added_at=datetime.datetime.now(datetime.UTC),
+      )
+    )
+    self.pending_queue = pending
+    return True
+
+  def pop_pending_track(self) -> QueuedTrack | None:
+    pending = self.get_pending_queue()
+    if not pending.tracks:
+      return None
+    queued = pending.tracks.pop(0)
+    self.pending_queue = pending
+    return queued
+
+  def restore_pending_track(self, queued: QueuedTrack) -> None:
+    pending = self.get_pending_queue()
+    pending.tracks.insert(0, queued)
+    self.pending_queue = pending
+
+  def lock_pending_track(self, queued: QueuedTrack) -> None:
+    pending = self.get_pending_queue()
+    pending.locked_track_id = queued.track.track_id
+    pending.locked_added_by = queued.added_by
+    self.pending_queue = pending
+
+  def clear_pending_lock(self) -> None:
+    pending = self.get_pending_queue()
+    pending.locked_track_id = ''
+    pending.locked_added_by = ''
+    self.pending_queue = pending
 
 
 class PendingAuth(TrackedModel):

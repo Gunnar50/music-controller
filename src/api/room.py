@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 import flask
@@ -5,12 +6,14 @@ import flask
 from utils import api
 from utils import exceptions
 from utils import flask_helpers
+from utils import queue_manager
 from utils import spotify
 from utils.models import Room
 from utils.room_manager import pending_auth
 from utils.room_manager import room_manager
 
 ROUTES = flask.Blueprint('api_room', __name__, url_prefix='/api/room')
+LOGGER = logging.getLogger(__name__)
 
 
 def get_or_create_user_id() -> str:
@@ -50,6 +53,13 @@ def build_state(room: Room, user_id: str) -> api.RoomStateResponse:
       track = spotify.get_room_track(room)
     except spotify.SpotifyError as spotify_error:
       error = str(spotify_error)
+
+    pending = room.get_pending_queue()
+    if pending.tracks or pending.locked_track_id:
+      try:
+        queue_manager.sync_queue(room, spotify.get_valid_access_token(room))
+      except spotify.SpotifyError as spotify_error:
+        LOGGER.warning('Could not sync the pending queue: %s', spotify_error)
 
   return api.RoomStateResponse(
     room_code=room.room_code,

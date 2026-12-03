@@ -6,10 +6,12 @@ import werkzeug
 from utils import api
 from utils import exceptions
 from utils import flask_helpers
+from utils import queue_manager
 from utils import spotify
 from utils.models import PendingAuth
 from utils.models import Room
 from utils.models import SpotifyTokens
+from utils.models import Track
 from utils.room_manager import pending_auth
 from utils.room_manager import room_manager
 
@@ -184,6 +186,7 @@ def skip_song(room_code: str) -> api.PlaybackResponse:
 
   try:
     spotify.ensure_active_device(access_token)
+    queue_manager.sync_queue(room, access_token, force=True)
     spotify.skip(access_token)
     track = spotify.get_room_track(room, force=True)
   except spotify.SpotifyError as error:
@@ -224,6 +227,7 @@ def vote_skip(room_code: str) -> api.VoteSkipResponse:
     )
 
   try:
+    queue_manager.sync_queue(room, access_token, force=True)
     spotify.skip(access_token)
     next_track = spotify.get_room_track(room, force=True)
   except spotify.SpotifyError as error:
@@ -258,6 +262,56 @@ def search_tracks(room_code: str) -> api.SearchTracksResponse:
   )
 
 
+def build_queue_item(
+  room: Room,
+  track: Track,
+  source: str = 'spotify',
+  added_by: str = '',
+  locked: bool = False,
+) -> api.QueueItemResponse:
+  user = room.get_user(added_by or None)
+  return api.QueueItemResponse(
+    **track.model_dump(),
+    source=source,
+    added_by=user.username if user else None,
+    locked=locked,
+  )
+
+
+def build_queue_items(
+  room: Room, tracks: list[Track]
+) -> list[api.QueueItemResponse]:
+  """Merge the pending queue into the Spotify queue around the locked track."""
+  pending = room.get_pending_queue()
+  locked_id = pending.locked_track_id
+  split = 0
+  if locked_id:
+    for index, track in enumerate(tracks):
+      if track.track_id == locked_id:
+        split = index + 1
+        break
+
+  items = []
+  for track in tracks[:split]:
+    locked = bool(locked_id) and track.track_id == locked_id
+    items.append(
+      build_queue_item(
+        room,
+        track,
+        added_by=pending.locked_added_by if locked else '',
+        locked=locked,
+      )
+    )
+  items.extend(
+    build_queue_item(
+      room, queued.track, source='pending', added_by=queued.added_by
+    )
+    for queued in pending.tracks
+  )
+  items.extend(build_queue_item(room, track) for track in tracks[split:])
+  return items
+
+
 @ROUTES.route('/<string:room_code>/queue')
 @flask_helpers.json_handler
 def get_queue(room_code: str) -> api.QueueResponse:
@@ -266,13 +320,16 @@ def get_queue(room_code: str) -> api.QueueResponse:
   access_token = require_spotify(room)
 
   try:
-    tracks = spotify.get_queue(access_token)
+    queue_manager.sync_queue(room, access_token)
+  except spotify.SpotifyError as error:
+    LOGGER.warning('Could not sync the pending queue: %s', error)
+
+  try:
+    tracks = queue_manager.get_cached_queue(room, access_token)
   except spotify.SpotifyError as error:
     raise exceptions.SpotifyApiException(description=str(error)) from error
 
-  return api.QueueResponse(
-    queue=[api.TrackResponse(**track.model_dump()) for track in tracks]
-  )
+  return api.QueueResponse(queue=build_queue_items(room, tracks))
 
 
 @ROUTES.route('/<string:room_code>/queue', methods=('POST',))
@@ -282,12 +339,10 @@ def add_to_queue(room_code: str) -> api.AddToQueueResponse:
     api.QueueTrackRequest, extra_values={'room_code': room_code}
   )
   room = get_room_or_404(params.room_code)
-  require_member(room)
+  user_id = require_member(room)
   access_token = require_spotify(room)
 
   try:
-    spotify.ensure_active_device(access_token)
-    spotify.add_to_queue(access_token, params.track_id)
     track = spotify.get_track(access_token, params.track_id)
   except spotify.SpotifyError as error:
     raise exceptions.SpotifyApiException(description=str(error)) from error
@@ -296,6 +351,16 @@ def add_to_queue(room_code: str) -> api.AddToQueueResponse:
     raise exceptions.SpotifyApiException(
       description='Could not find that track on Spotify.'
     )
+
+  if not room.add_pending_track(track, user_id):
+    raise exceptions.TrackAlreadyQueuedException
+
+  room.put()
+
+  try:
+    queue_manager.sync_queue(room, access_token)
+  except spotify.SpotifyError as error:
+    LOGGER.warning('Could not push the pending track to Spotify: %s', error)
 
   return api.AddToQueueResponse(
     message='Added to queue', track=api.TrackResponse(**track.model_dump())
