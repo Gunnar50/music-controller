@@ -367,6 +367,7 @@ async function addToQueue(track, button) {
       showError(
         payload.description || payload.message || 'Could not queue the song.',
       );
+      button.disabled = false;
       return;
     }
     showError('');
@@ -374,7 +375,6 @@ async function addToQueue(track, button) {
     await refreshQueue();
   } catch (error) {
     showError('Cannot reach the server.');
-  } finally {
     button.disabled = false;
   }
 }
