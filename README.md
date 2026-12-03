@@ -23,13 +23,21 @@ Install dependencies:
 npm run src:uv:install
 ```
 
-Export the Spotify credentials and start the server:
+Create a local `.env` from the example and fill in your Spotify credentials:
 
 ```bash
-export SPOTIFY_CLIENT_ID="<your client id>"
-export SPOTIFY_CLIENT_SECRET="<your client secret>"
+cp .env.example .env
+```
+
+Then start the server:
+
+```bash
 npm run src:serve:local
 ```
+
+`utils/constants.py` loads `.env` from the repository root at import time.
+Variables already set in the shell win over the file, so deploys and one-off
+`export`s keep working.
 
 The app runs at http://127.0.0.1:5000.
 

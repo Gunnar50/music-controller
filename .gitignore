@@ -26,6 +26,11 @@ yarn-error.log
 Thumbs.db
 .abacusai/*
 
+# Local secrets
+.env
+.env.*
+!.env.example
+
 # General backend files
 __pycache__
 .pytype

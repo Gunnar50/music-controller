@@ -11,7 +11,9 @@ dependencies = [
   "google-cloud-logging>=3.12.1",
   "gunicorn>=26.0.0",
   "pydantic>=2.11.0",
+  "python-dotenv>=1.2.4",
   "requests>=2.32.0",
+  "secure-scaffold @ https://github.com/google/gae-secure-scaffold-python3/archive/23d43e9dcd46535399538f1b805263406d175566.zip",
 ]
 
 [dependency-groups]

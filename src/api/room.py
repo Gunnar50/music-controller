@@ -64,7 +64,7 @@ def build_state(room: Room, user_id: str) -> api.RoomStateResponse:
   )
 
 
-@ROUTES.route('/', methods=('POST',))
+@ROUTES.route('', methods=('POST',))
 @flask_helpers.json_handler
 def create_room() -> api.RoomActionResponse:
   params, _ = flask_helpers.get_parameters(api.CreateRoomRequest)

@@ -131,7 +131,7 @@ function renderUsers(users) {
 async function removeUser(userId, button) {
   button.disabled = true;
   try {
-    const response = await fetch(
+    const response = await csrfFetch(
       `/api/room/${roomCode}/users/${userId}/remove`,
       { method: 'POST' },
     );
@@ -153,7 +153,7 @@ async function removeUser(userId, button) {
 
 async function refresh() {
   try {
-    const response = await fetch(`/api/room/${roomCode}/state`);
+    const response = await csrfFetch(`/api/room/${roomCode}/state`);
     if (response.status === 403 || response.status === 404) {
       window.location.href = '/';
       return;
@@ -184,7 +184,7 @@ async function control(action) {
     skipButton.disabled = true;
   }
   try {
-    const response = await fetch(
+    const response = await csrfFetch(
       `/api/spotify/${roomCode}/${action}`,
       { method: 'POST' },
     );
@@ -223,7 +223,7 @@ async function voteSkip() {
   }
   voteSkipButton.disabled = true;
   try {
-    const response = await fetch(`/api/spotify/${roomCode}/vote`, {
+    const response = await csrfFetch(`/api/spotify/${roomCode}/vote`, {
       method: 'POST',
     });
     const payload = await response.json().catch(() => ({}));
@@ -331,7 +331,7 @@ function renderTrackList(list, tracks, actionLabel, onAction) {
 async function search(query) {
   searchResults.replaceChildren();
   try {
-    const response = await fetch(
+    const response = await csrfFetch(
       `/api/spotify/${roomCode}/search?query=${encodeURIComponent(query)}`,
     );
     const payload = await response.json().catch(() => ({}));
@@ -357,7 +357,7 @@ async function search(query) {
 async function addToQueue(track, button) {
   button.disabled = true;
   try {
-    const response = await fetch(`/api/spotify/${roomCode}/queue`, {
+    const response = await csrfFetch(`/api/spotify/${roomCode}/queue`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ track_id: track.track_id }),
@@ -384,7 +384,7 @@ async function refreshQueue() {
     return;
   }
   try {
-    const response = await fetch(`/api/spotify/${roomCode}/queue`);
+    const response = await csrfFetch(`/api/spotify/${roomCode}/queue`);
     if (!response.ok) {
       return;
     }
@@ -415,7 +415,7 @@ if (clearSearchButton) {
 }
 
 leaveButton.addEventListener('click', async () => {
-  await fetch(`/api/room/${roomCode}/leave`, { method: 'POST' });
+  await csrfFetch(`/api/room/${roomCode}/leave`, { method: 'POST' });
   window.location.href = '/';
 });
 

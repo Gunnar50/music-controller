@@ -6,7 +6,7 @@ function showError(message) {
 }
 
 async function postJson(url, body) {
-  const response = await fetch(url, {
+  const response = await csrfFetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -26,7 +26,7 @@ document
     event.preventDefault();
     const username = document.getElementById('create-username').value.trim();
     try {
-      const payload = await postJson('/api/room/', { username });
+      const payload = await postJson('/api/room', { username });
       window.location.href = payload.redirect_url;
     } catch (error) {
       showError(error.message);
