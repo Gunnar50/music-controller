@@ -4,23 +4,12 @@ import secrets
 
 import pydantic
 
+from utils.models import RoomUser
+from utils.models import SpotifyTokens
+
 CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 CODE_LENGTH = 5
 PLAYBACK_CACHE_SECONDS = 2
-
-
-class RoomUser(pydantic.BaseModel):
-  user_id: str
-  username: str
-  joined_at: datetime.datetime
-  is_host: bool = False
-
-
-class SpotifyTokens(pydantic.BaseModel):
-  access_token: str
-  refresh_token: str
-  expires_at: datetime.datetime
-  scope: str = ''
 
 
 class Track(pydantic.BaseModel):
