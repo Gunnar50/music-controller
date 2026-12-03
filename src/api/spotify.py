@@ -1,4 +1,3 @@
-import datetime
 import logging
 
 import flask
@@ -8,11 +7,11 @@ from utils import api
 from utils import exceptions
 from utils import flask_helpers
 from utils import spotify
+from utils.models import PendingAuth
+from utils.models import Room
+from utils.models import SpotifyTokens
 from utils.room_manager import pending_auth
-from utils.room_manager import PendingAuth
-from utils.room_manager import Room
 from utils.room_manager import room_manager
-from utils.room_manager import SpotifyTokens
 
 ROUTES = flask.Blueprint('spotify', __name__, url_prefix='/api/spotify')
 LOGGER = logging.getLogger(__name__)
@@ -80,10 +79,9 @@ def spotify_callback():
     if not state or state != session_state or not session_room:
       raise exceptions.InvalidOAuthStateException
     pending = PendingAuth(
-      state=state,
+      id=state,
       room_code=session_room,
       user_id=str(flask.session.get('user_id') or ''),
-      created_at=datetime.datetime.now(datetime.UTC),
     )
 
   room = get_room_or_404(pending.room_code) if pending.room_code else None
@@ -105,8 +103,9 @@ def spotify_callback():
       host_id=pending.user_id, username=pending.username
     )
 
-  room.set_spotify_tokens(SpotifyTokens(**spotify.build_tokens(payload)))
   room.set_playback(None)
+  room.set_spotify_tokens(SpotifyTokens(**spotify.build_tokens(payload)))
+  room.put()
 
   # Activate a device right away so playback and queue calls work before the
   # host touches the Spotify app. A missing device is not fatal here.
@@ -211,6 +210,7 @@ def vote_skip(room_code: str) -> api.VoteSkipResponse:
     raise exceptions.NothingPlayingException
 
   room.add_skip_vote(track.track_id, user_id)
+  room.put()
   votes = room.skip_vote_count(track.track_id)
   required = room.required_skip_votes()
 

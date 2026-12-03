@@ -78,6 +78,36 @@ def test_property_requires_data_model():
     models.PydanticJsonProperty()
 
 
+def test_room_round_trips_through_datastore():
+  room = models.Room(id='ABCDE', host_id='host-1')
+  room.users = [
+    models.RoomUser(
+      user_id='host-1',
+      username='gustavo',
+      joined_at=datetime.datetime(2026, 1, 2, tzinfo=datetime.UTC),
+      is_host=True,
+    )
+  ]
+  room.spotify = models.SpotifyTokens(
+    access_token='access',
+    refresh_token='refresh',
+    expires_at=datetime.datetime(2026, 1, 2, tzinfo=datetime.UTC),
+    scope='scope',
+  )
+  room.skip_votes = models.SkipVotes(votes={'track-1': ['host-1']})
+  room.put()
+
+  stored = models.Room.get_by_id('ABCDE')
+
+  assert stored is not None
+  assert stored.room_code == 'ABCDE'
+  assert stored.host_id == 'host-1'
+  assert stored.users == room.users
+  assert stored.spotify == room.spotify
+  assert stored.skip_votes == room.skip_votes
+  assert stored.created_at is not None
+
+
 def test_room_user_is_pydantic():
   assert issubclass(models.RoomUser, pydantic.BaseModel)
   assert issubclass(models.SpotifyTokens, pydantic.BaseModel)

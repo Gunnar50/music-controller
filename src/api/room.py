@@ -6,8 +6,8 @@ from utils import api
 from utils import exceptions
 from utils import flask_helpers
 from utils import spotify
+from utils.models import Room
 from utils.room_manager import pending_auth
-from utils.room_manager import Room
 from utils.room_manager import room_manager
 
 ROUTES = flask.Blueprint('api_room', __name__, url_prefix='/api/room')

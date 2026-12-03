@@ -5,9 +5,9 @@ import urllib.parse
 import flask
 import requests
 
-from utils.room_manager import Room
-from utils.room_manager import SpotifyTokens
-from utils.room_manager import Track
+from utils.models import Room
+from utils.models import SpotifyTokens
+from utils.models import Track
 
 LOGGER = logging.getLogger(__name__)
 

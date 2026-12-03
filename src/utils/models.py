@@ -87,6 +87,32 @@ class TrackedModel(ndb.Model):
   modified_at = ndb.DateTimeProperty(auto_now=True)
 
 
+class Track(pydantic.BaseModel):
+  track_id: str
+  name: str
+  artists: str
+  album: str
+  album_image_url: str | None = None
+  duration_ms: int = 0
+  progress_ms: int = 0
+  is_playing: bool = False
+
+
+PLAYBACK_CACHE_SECONDS = 2
+
+# Playback changes every couple of seconds, so it is cached in process memory
+# instead of being written to the datastore on every poll.
+_playback_cache: dict[str, tuple[Track | None, datetime.datetime]] = {}
+
+
+def forget_playback(room_code: str) -> None:
+  _playback_cache.pop(room_code.upper(), None)
+
+
+def clear_playback_cache() -> None:
+  _playback_cache.clear()
+
+
 class Room(TrackedModel):
   """A room, stored with the room code as its datastore key id."""
 
@@ -98,6 +124,97 @@ class Room(TrackedModel):
   @property
   def room_code(self) -> str:
     return self.key.id() or ''
+
+  def add_user(
+    self, user_id: str, username: str, is_host: bool = False
+  ) -> RoomUser:
+    user = RoomUser(
+      user_id=user_id,
+      username=username,
+      joined_at=datetime.datetime.now(datetime.UTC),
+      is_host=is_host,
+    )
+    self.users = [
+      existing for existing in (self.users or []) if existing.user_id != user_id
+    ] + [user]
+    return user
+
+  def remove_user(self, user_id: str) -> bool:
+    users = self.users or []
+    remaining = [user for user in users if user.user_id != user_id]
+    if len(remaining) == len(users):
+      return False
+    self.users = remaining
+    if self.skip_votes is not None:
+      for voters in self.skip_votes.votes.values():
+        if user_id in voters:
+          voters.remove(user_id)
+    return True
+
+  def get_user(self, user_id: str | None) -> RoomUser | None:
+    if user_id is None:
+      return None
+    for user in self.users or []:
+      if user.user_id == user_id:
+        return user
+    return None
+
+  def list_users(self) -> list[RoomUser]:
+    return sorted(self.users or [], key=lambda user: user.joined_at)
+
+  def set_spotify_tokens(self, tokens: SpotifyTokens) -> None:
+    self.spotify = tokens
+
+  def set_playback(self, track: Track | None) -> None:
+    previous = _playback_cache.get(self.room_code)
+    previous_id = previous[0].track_id if previous and previous[0] else None
+    current_id = track.track_id if track else None
+    if (
+      current_id != previous_id
+      and self.skip_votes is not None
+      and any(self.skip_votes.votes.values())
+    ):
+      # Votes belong to a single song, so a new song starts from zero
+      self.skip_votes = SkipVotes()
+      self.put()
+    _playback_cache[self.room_code] = (
+      track,
+      datetime.datetime.now(datetime.UTC),
+    )
+
+  def get_cached_playback(self) -> Track | None:
+    entry = _playback_cache.get(self.room_code)
+    if entry is None:
+      return None
+    track, updated_at = entry
+    age = datetime.datetime.now(datetime.UTC) - updated_at
+    if age.total_seconds() > PLAYBACK_CACHE_SECONDS:
+      return None
+    return track
+
+  def add_skip_vote(self, track_id: str, user_id: str) -> bool:
+    """Record a vote. Returns False when the user had already voted."""
+    votes = self.skip_votes or SkipVotes()
+    voters = votes.votes.setdefault(track_id, [])
+    if user_id in voters:
+      return False
+    voters.append(user_id)
+    self.skip_votes = votes
+    return True
+
+  def has_skip_vote(self, track_id: str, user_id: str) -> bool:
+    if self.skip_votes is None:
+      return False
+    return user_id in self.skip_votes.votes.get(track_id, [])
+
+  def skip_vote_count(self, track_id: str) -> int:
+    if self.skip_votes is None:
+      return 0
+    return len(self.skip_votes.votes.get(track_id, []))
+
+  def required_skip_votes(self) -> int:
+    """Votes needed to skip: more than half of the people in the room."""
+    return len(self.users or []) // 2 + 1
 
 
 class PendingAuth(TrackedModel):

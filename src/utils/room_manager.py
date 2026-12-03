@@ -2,111 +2,13 @@ import datetime
 import random
 import secrets
 
-import pydantic
+from google.appengine.ext import ndb
 
-from utils.models import RoomUser
-from utils.models import SpotifyTokens
+from utils.models import PendingAuth
+from utils.models import Room
 
 CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 CODE_LENGTH = 5
-PLAYBACK_CACHE_SECONDS = 2
-
-
-class Track(pydantic.BaseModel):
-  track_id: str
-  name: str
-  artists: str
-  album: str
-  album_image_url: str | None = None
-  duration_ms: int = 0
-  progress_ms: int = 0
-  is_playing: bool = False
-
-
-class Room(pydantic.BaseModel):
-  created_at: datetime.datetime
-  room_code: str
-  host_id: str
-  users: dict[str, RoomUser] = pydantic.Field(default_factory=dict)
-  spotify: SpotifyTokens | None = None
-  playback: Track | None = None
-  playback_updated_at: datetime.datetime | None = None
-  skip_votes: dict[str, set[str]] = pydantic.Field(default_factory=dict)
-
-  def add_user(
-    self, user_id: str, username: str, is_host: bool = False
-  ) -> RoomUser:
-    user = RoomUser(
-      user_id=user_id,
-      username=username,
-      joined_at=datetime.datetime.now(datetime.UTC),
-      is_host=is_host,
-    )
-    self.users[user_id] = user
-    return user
-
-  def remove_user(self, user_id: str) -> bool:
-    for voters in self.skip_votes.values():
-      voters.discard(user_id)
-    return self.users.pop(user_id, None) is not None
-
-  def get_user(self, user_id: str) -> RoomUser | None:
-    return self.users.get(user_id)
-
-  def list_users(self) -> list[RoomUser]:
-    return sorted(self.users.values(), key=lambda user: user.joined_at)
-
-  def set_spotify_tokens(self, tokens: SpotifyTokens) -> None:
-    self.spotify = tokens
-
-  def set_playback(self, track: Track | None) -> None:
-    previous_id = self.playback.track_id if self.playback else None
-    current_id = track.track_id if track else None
-    if current_id != previous_id:
-      # Votes belong to a single song, so a new song starts from zero
-      self.skip_votes.clear()
-    self.playback = track
-    self.playback_updated_at = datetime.datetime.now(datetime.UTC)
-
-  def get_cached_playback(self) -> Track | None:
-    if self.playback_updated_at is None:
-      return None
-    age = datetime.datetime.now(datetime.UTC) - self.playback_updated_at
-    if age.total_seconds() > PLAYBACK_CACHE_SECONDS:
-      return None
-    return self.playback
-
-  def add_skip_vote(self, track_id: str, user_id: str) -> bool:
-    """Record a vote. Returns False when the user had already voted."""
-    voters = self.skip_votes.setdefault(track_id, set())
-    if user_id in voters:
-      return False
-    voters.add(user_id)
-    return True
-
-  def has_skip_vote(self, track_id: str, user_id: str) -> bool:
-    return user_id in self.skip_votes.get(track_id, set())
-
-  def skip_vote_count(self, track_id: str) -> int:
-    return len(self.skip_votes.get(track_id, set()))
-
-  def required_skip_votes(self) -> int:
-    """Votes needed to skip: more than half of the people in the room."""
-    return len(self.users) // 2 + 1
-
-
-class PendingAuth(pydantic.BaseModel):
-  """An OAuth round trip that is waiting for Spotify to call back.
-
-  A pending auth either belongs to an existing room, or carries the username
-  for a room that must be created once Spotify authorizes the host.
-  """
-
-  state: str
-  user_id: str
-  created_at: datetime.datetime
-  room_code: str = ''
-  username: str = ''
 
 
 class PendingAuthStore:
@@ -115,68 +17,66 @@ class PendingAuthStore:
 
   def __init__(self, ttl_seconds: int = 600):
     self.ttl_seconds = ttl_seconds
-    self.by_state: dict[str, PendingAuth] = {}
 
   def create(
     self, room_code: str, user_id: str, username: str = ''
   ) -> PendingAuth:
     self._prune()
     pending = PendingAuth(
-      state=secrets.token_urlsafe(16),
+      id=secrets.token_urlsafe(16),
       room_code=room_code,
       user_id=user_id,
       username=username,
-      created_at=datetime.datetime.now(datetime.UTC),
     )
-    self.by_state[pending.state] = pending
+    pending.put()
     return pending
 
   def pop(self, state: str) -> PendingAuth | None:
     self._prune()
-    return self.by_state.pop(state, None)
+    key = ndb.Key(PendingAuth, state)
+    pending = key.get()
+    if pending is None:
+      return None
+    key.delete()
+    return pending
 
   def _prune(self) -> None:
     cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(
       seconds=self.ttl_seconds
     )
-    for state, pending in list(self.by_state.items()):
-      if pending.created_at < cutoff:
-        del self.by_state[state]
+    stale = PendingAuth.query(PendingAuth.created_at < cutoff)
+    for key in stale.iter(keys_only=True):
+      key.delete()
 
   def clear(self) -> None:
-    self.by_state.clear()
+    for key in PendingAuth.query().iter(keys_only=True):
+      key.delete()
 
 
 class RoomManager:
-  def __init__(self):
-    self.room_by_id: dict[str, Room] = {}
-
   def generate_code(self, length: int = CODE_LENGTH) -> str:
     while True:
       code = ''.join(random.choices(CODE_ALPHABET, k=length))
-      if code not in self.room_by_id:
+      if Room.get_by_id(code) is None:
         return code
 
   def create_room(self, host_id: str, username: str) -> Room:
-    room_code = self.generate_code()
-    room = Room(
-      created_at=datetime.datetime.now(datetime.UTC),
-      room_code=room_code,
-      host_id=host_id,
-    )
+    room = Room(id=self.generate_code(), host_id=host_id)
     room.add_user(host_id, username, is_host=True)
-    self.room_by_id[room_code] = room
+    room.put()
     return room
 
-  def get_room(self, room_code: str) -> Room | None:
-    return self.room_by_id.get(room_code.upper())
+  def get_room(self, room_code: str | None) -> Room | None:
+    if not room_code:
+      return None
+    return Room.get_by_id(room_code.upper())
 
   def delete_room(self, room_code: str) -> bool:
-    room_code = room_code.upper()
-    if room_code in self.room_by_id:
-      del self.room_by_id[room_code]
-      return True
-    return False
+    key = ndb.Key(Room, room_code.upper())
+    if key.get() is None:
+      return False
+    key.delete()
+    return True
 
   def join_room(
     self, room_code: str, user_id: str, username: str
@@ -185,6 +85,7 @@ class RoomManager:
     if room is None:
       return None
     room.add_user(user_id, username)
+    room.put()
     return room
 
   def remove_user(self, room_code: str, user_id: str) -> bool:
@@ -192,7 +93,10 @@ class RoomManager:
     room = self.get_room(room_code)
     if room is None:
       return False
-    return room.remove_user(user_id)
+    if not room.remove_user(user_id):
+      return False
+    room.put()
+    return True
 
   def leave_room(self, room_code: str, user_id: str) -> bool:
     """Remove the user from the room. Returns True if the room was deleted."""
@@ -202,10 +106,12 @@ class RoomManager:
     if room.host_id == user_id:
       return self.delete_room(room.room_code)
     room.remove_user(user_id)
+    room.put()
     return False
 
   def clear(self) -> None:
-    self.room_by_id.clear()
+    for key in Room.query().iter(keys_only=True):
+      key.delete()
 
 
 room_manager = RoomManager()
