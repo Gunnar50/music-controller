@@ -368,3 +368,8 @@ button:disabled {
   font-size: 13px;
   padding: 6px 14px;
 }
+
+.track-list .icon-button {
+  line-height: 1;
+  padding: 6px 10px;
+}

@@ -291,7 +291,7 @@ if (copyCodeButton) {
   });
 }
 
-function renderTrackList(list, tracks, actionLabel, onAction) {
+function renderTrackList(list, tracks, actionLabel, onAction, canRemove) {
   list.replaceChildren();
   for (const track of tracks) {
     const item = document.createElement('li');
@@ -329,8 +329,42 @@ function renderTrackList(list, tracks, actionLabel, onAction) {
       item.appendChild(button);
     }
 
+    if (canRemove && canRemove(track)) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'secondary icon-button';
+      remove.title = 'Remove from queue';
+      remove.setAttribute('aria-label', `Remove ${track.name} from queue`);
+      remove.textContent = '\u{1F5D1}';
+      remove.addEventListener('click', () =>
+        removeFromQueue(track, remove),
+      );
+      item.appendChild(remove);
+    }
+
     list.appendChild(item);
   }
+}
+
+async function removeFromQueue(track, button) {
+  button.disabled = true;
+  try {
+    const response = await csrfFetch(
+      `/api/spotify/${roomCode}/queue/${encodeURIComponent(track.track_id)}`,
+      { method: 'DELETE' },
+    );
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showError(
+        payload.description || payload.message || 'Could not remove the song.',
+      );
+    } else {
+      showError('');
+    }
+  } catch (error) {
+    showError('Cannot reach the server.');
+  }
+  await refreshQueue();
 }
 
 async function loadQueuedIds() {
@@ -414,7 +448,13 @@ async function refreshQueue() {
     }
     const payload = await response.json();
     queuedIds = new Set(payload.queue.map((track) => track.track_id));
-    renderTrackList(queueList, payload.queue, null, null);
+    renderTrackList(
+      queueList,
+      payload.queue,
+      null,
+      null,
+      (track) => isHost && track.source === 'pending',
+    );
     queueEmpty.hidden = payload.queue.length > 0;
   } catch (error) {
     // Keep the last rendered queue when the server is unreachable

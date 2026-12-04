@@ -93,6 +93,10 @@ class QueueResponse(pydantic.BaseModel):
   queue: list[QueueItemResponse]
 
 
+class RemoveFromQueueResponse(pydantic.BaseModel):
+  message: str
+
+
 class AddToQueueResponse(pydantic.BaseModel):
   message: str
   track: TrackResponse

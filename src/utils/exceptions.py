@@ -64,6 +64,13 @@ class NothingPlayingException(MusicControllerHttpException):
   description = 'Nothing is playing right now.'
 
 
+class TrackNotQueuedException(MusicControllerHttpException):
+  """Raised when the track to remove is not in the pending queue."""
+
+  code = HTTPStatus.NOT_FOUND
+  description = 'That song is not in the app queue anymore.'
+
+
 class TrackAlreadyQueuedException(MusicControllerHttpException):
   """Raised when the track is already in the room's pending queue."""
 

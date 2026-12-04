@@ -80,6 +80,15 @@ def _restore_track(room_code: str, queued: QueuedTrack) -> None:
   room.put()
 
 
+@ndb.transactional()
+def remove_pending_track(room_code: str, track_id: str) -> bool:
+  room = Room.get_by_id(room_code.upper())
+  if room is None or not room.remove_pending_track(track_id):
+    return False
+  room.put()
+  return True
+
+
 def sync_queue(room: Room, access_token: str, force: bool = False) -> None:
   """Push the next pending track to Spotify when the current one is ending.
 

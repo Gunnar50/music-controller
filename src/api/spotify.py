@@ -365,3 +365,21 @@ def add_to_queue(room_code: str) -> api.AddToQueueResponse:
   return api.AddToQueueResponse(
     message='Added to queue', track=api.TrackResponse(**track.model_dump())
   )
+
+
+@ROUTES.route(
+  '/<string:room_code>/queue/<string:track_id>',
+  methods=('DELETE',),
+)
+@flask_helpers.json_handler
+def remove_from_queue(
+  room_code: str,
+  track_id: str,
+) -> api.RemoveFromQueueResponse:
+  room = get_room_or_404(room_code)
+  require_host(room)
+
+  if not queue_manager.remove_pending_track(room.room_code, track_id):
+    raise exceptions.TrackNotQueuedException
+
+  return api.RemoveFromQueueResponse(message='Removed from queue')
