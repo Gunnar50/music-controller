@@ -386,3 +386,20 @@ def remove_from_queue(
     raise exceptions.TrackNotQueuedException
 
   return api.RemoveFromQueueResponse(message='Removed from queue')
+
+
+@ROUTES.route(
+  '/<string:room_code>/queue/<string:track_id>/move',
+  methods=('POST',),
+)
+@flask_helpers.json_handler
+def move_in_queue(room_code: str, track_id: str) -> api.MoveQueueTrackResponse:
+  params, _ = flask_helpers.get_parameters(api.MoveQueueTrackRequest)
+  room = get_room_or_404(room_code)
+  require_host(room)
+
+  offset = -1 if params.direction == api.MoveDirection.UP else 1
+  if not queue_manager.move_pending_track(room.room_code, track_id, offset):
+    raise exceptions.TrackCannotMoveException
+
+  return api.MoveQueueTrackResponse(message='Moved in queue')

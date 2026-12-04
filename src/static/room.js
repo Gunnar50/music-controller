@@ -28,6 +28,7 @@ let skipVotes = 0;
 let skipVotesRequired = 0;
 let hasVotedSkip = false;
 let queuedIds = new Set();
+let pendingOrder = [];
 
 function formatTime(milliseconds) {
   const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -359,6 +360,25 @@ function renderTrackList(list, tracks, actionLabel, onAction, canRemove) {
     }
 
     if (canRemove && canRemove(track)) {
+      const position = pendingOrder.indexOf(track.track_id);
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'secondary icon-button';
+      up.title = 'Move up';
+      up.setAttribute('aria-label', `Move ${track.name} up`);
+      up.textContent = '\u25B2';
+      up.disabled = position <= 0;
+      up.addEventListener('click', () => moveInQueue(track, 'up', up));
+      const down = document.createElement('button');
+      down.type = 'button';
+      down.className = 'secondary icon-button';
+      down.title = 'Move down';
+      down.setAttribute('aria-label', `Move ${track.name} down`);
+      down.textContent = '\u25BC';
+      down.disabled = position === pendingOrder.length - 1;
+      down.addEventListener('click', () => moveInQueue(track, 'down', down));
+      item.append(up, down);
+
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'secondary icon-button';
@@ -373,6 +393,31 @@ function renderTrackList(list, tracks, actionLabel, onAction, canRemove) {
 
     list.appendChild(item);
   }
+}
+
+async function moveInQueue(track, direction, button) {
+  button.disabled = true;
+  try {
+    const response = await csrfFetch(
+      `/api/spotify/${roomCode}/queue/${encodeURIComponent(track.track_id)}/move`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ direction }),
+      },
+    );
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showError(
+        payload.description || payload.message || 'Could not move the song.',
+      );
+    } else {
+      showError('');
+    }
+  } catch (error) {
+    showError('Cannot reach the server.');
+  }
+  await refreshQueue();
 }
 
 async function removeFromQueue(track, button) {
@@ -477,6 +522,9 @@ async function refreshQueue() {
     }
     const payload = await response.json();
     queuedIds = new Set(payload.queue.map((track) => track.track_id));
+    pendingOrder = payload.queue
+      .filter((track) => track.source === 'pending')
+      .map((track) => track.track_id);
     renderTrackList(
       queueList,
       payload.queue,

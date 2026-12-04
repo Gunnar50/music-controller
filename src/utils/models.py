@@ -277,6 +277,26 @@ class Room(TrackedModel):
     self.pending_queue = pending
     return True
 
+  def move_pending_track(self, track_id: str, offset: int) -> bool:
+    pending = self.get_pending_queue()
+    tracks = pending.tracks
+    index = next(
+      (
+        i
+        for i, queued in enumerate(tracks)
+        if queued.track.track_id == track_id
+      ),
+      None,
+    )
+    if index is None:
+      return False
+    target = index + offset
+    if not 0 <= target < len(tracks):
+      return False
+    tracks.insert(target, tracks.pop(index))
+    self.pending_queue = pending
+    return True
+
   def lock_pending_track(self, queued: QueuedTrack) -> None:
     pending = self.get_pending_queue()
     pending.locked_track_id = queued.track.track_id

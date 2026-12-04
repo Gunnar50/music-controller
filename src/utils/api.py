@@ -1,3 +1,5 @@
+import enum
+
 import pydantic
 
 
@@ -91,6 +93,19 @@ class QueueItemResponse(TrackResponse):
 
 class QueueResponse(pydantic.BaseModel):
   queue: list[QueueItemResponse]
+
+
+class MoveDirection(enum.StrEnum):
+  UP = 'up'
+  DOWN = 'down'
+
+
+class MoveQueueTrackRequest(pydantic.BaseModel):
+  direction: MoveDirection
+
+
+class MoveQueueTrackResponse(pydantic.BaseModel):
+  message: str
 
 
 class RemoveFromQueueResponse(pydantic.BaseModel):

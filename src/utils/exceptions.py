@@ -71,6 +71,13 @@ class TrackNotQueuedException(MusicControllerHttpException):
   description = 'That song is not in the app queue anymore.'
 
 
+class TrackCannotMoveException(MusicControllerHttpException):
+  """Raised when the track is missing or already at the edge of the queue."""
+
+  code = HTTPStatus.CONFLICT
+  description = 'That song cannot be moved any further.'
+
+
 class TrackAlreadyQueuedException(MusicControllerHttpException):
   """Raised when the track is already in the room's pending queue."""
 
