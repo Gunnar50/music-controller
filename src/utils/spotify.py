@@ -242,12 +242,9 @@ def parse_track(payload: dict | None) -> Track | None:
   if track is None:
     return None
 
-  return track.model_copy(
-    update={
-      'progress_ms': int(payload.get('progress_ms') or 0),
-      'is_playing': bool(payload.get('is_playing')),
-    }
-  )
+  track.progress_ms = int(payload.get('progress_ms') or 0)
+  track.is_playing = bool(payload.get('is_playing'))
+  return track
 
 
 def parse_item(item: dict | None) -> Track | None:
