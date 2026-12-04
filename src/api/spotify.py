@@ -170,7 +170,10 @@ def pause_song(room_code: str) -> api.PlaybackResponse:
   try:
     spotify.ensure_active_device(access_token)
     spotify.pause(access_token)
-    spotify.get_room_track(room, force=True)
+    track = spotify.get_room_track(room, force=True)
+    if track is not None and track.is_playing:
+      track.is_playing = False
+      room.set_playback(track)
   except spotify.SpotifyError as error:
     raise exceptions.SpotifyApiException(description=str(error)) from error
 

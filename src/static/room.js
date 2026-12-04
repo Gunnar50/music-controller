@@ -180,6 +180,21 @@ async function refresh() {
 }
 
 async function control(action) {
+  if ((action === 'pause' || action === 'play') && currentTrack) {
+    const elapsed = currentTrack.is_playing
+      ? Math.min(
+          currentTrack.progress_ms + (Date.now() - syncedAt),
+          currentTrack.duration_ms,
+        )
+      : currentTrack.progress_ms;
+    currentTrack = {
+      ...currentTrack,
+      progress_ms: elapsed,
+      is_playing: action === 'play',
+    };
+    syncedAt = Date.now();
+    renderTrack();
+  }
   playbackButton.disabled = true;
   if (skipButton) {
     skipButton.disabled = true;
