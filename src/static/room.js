@@ -36,9 +36,23 @@ function formatTime(milliseconds) {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
+const ERROR_DISPLAY_MS = 6000;
+let errorTimer = null;
+
 function showError(message) {
+  if (!message) {
+    if (errorTimer === null) {
+      errorBox.hidden = true;
+    }
+    return;
+  }
   errorBox.textContent = message;
-  errorBox.hidden = !message;
+  errorBox.hidden = false;
+  clearTimeout(errorTimer);
+  errorTimer = setTimeout(() => {
+    errorTimer = null;
+    errorBox.hidden = true;
+  }, ERROR_DISPLAY_MS);
 }
 
 function renderVote() {
