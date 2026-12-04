@@ -27,6 +27,7 @@ let syncedAt = Date.now();
 let skipVotes = 0;
 let skipVotesRequired = 0;
 let hasVotedSkip = false;
+let queuedIds = new Set();
 
 function formatTime(milliseconds) {
   const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
@@ -320,6 +321,10 @@ function renderTrackList(list, tracks, actionLabel, onAction) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = actionLabel;
+      if (queuedIds.has(track.track_id)) {
+        button.textContent = 'In queue';
+        button.disabled = true;
+      }
       button.addEventListener('click', () => onAction(track, button));
       item.appendChild(button);
     }
@@ -328,8 +333,21 @@ function renderTrackList(list, tracks, actionLabel, onAction) {
   }
 }
 
+async function loadQueuedIds() {
+  try {
+    const response = await csrfFetch(`/api/spotify/${roomCode}/queue`);
+    if (response.ok) {
+      const payload = await response.json();
+      queuedIds = new Set(payload.queue.map((track) => track.track_id));
+    }
+  } catch (error) {
+    // Search still works without the queued markers
+  }
+}
+
 async function search(query) {
   searchResults.replaceChildren();
+  await loadQueuedIds();
   try {
     const response = await csrfFetch(
       `/api/spotify/${roomCode}/search?query=${encodeURIComponent(query)}`,
@@ -367,11 +385,17 @@ async function addToQueue(track, button) {
       showError(
         payload.description || payload.message || 'Could not queue the song.',
       );
-      button.disabled = false;
+      if (response.status === 409) {
+        queuedIds.add(track.track_id);
+        button.textContent = 'In queue';
+      } else {
+        button.disabled = false;
+      }
       return;
     }
     showError('');
-    button.textContent = 'Added';
+    queuedIds.add(track.track_id);
+    button.textContent = 'In queue';
     await refreshQueue();
   } catch (error) {
     showError('Cannot reach the server.');
@@ -389,6 +413,7 @@ async function refreshQueue() {
       return;
     }
     const payload = await response.json();
+    queuedIds = new Set(payload.queue.map((track) => track.track_id));
     renderTrackList(queueList, payload.queue, null, null);
     queueEmpty.hidden = payload.queue.length > 0;
   } catch (error) {
